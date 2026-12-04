@@ -56,9 +56,9 @@
       if(typeof window.toggleLang==='function' && savedLang && savedLang!==document.documentElement.lang){state.lang=document.documentElement.lang==='en'?'en':'ar';window.toggleLang()}
       state.lang=savedLang;
       restoreForms(saved.forms);
-      if(saved.portal&&['customer','organizer','insurer'].includes(saved.portal)){
+      if(saved.portal&&['organizer','insurer'].includes(saved.portal)){
         window.enterPortal(saved.portal);
-        const allowed={customer:['overview','events','booking','payment','wallet','incident','account'],organizer:['organizer','organizerEvents','organizerCreate','organizerInsuranceRequest','organizerRequests','organizerRisk','organizerPolicies','account','incident'],insurer:['insurer','insurerRequests','insurerRisk','insurerCoverage','insurerPolicies','insurerClaims','insurerReports','account','incident']};
+        const allowed={organizer:['organizer','organizerEvents','organizerCreate','organizerInsuranceRequest','organizerRequests','organizerRisk','organizerPolicies'],insurer:['insurer','insurerRequests','insurerRisk','insurerCoverage','insurerPolicies','insurerClaims','insurerReports']};
         if(saved.page&&allowed[saved.portal]?.includes(saved.page)&&$(saved.page))window.showPage(saved.page);
       }else if(typeof window.exitPortal==='function')window.exitPortal();
       // Re-render dependent views after restoring their data and form values.
