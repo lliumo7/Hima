@@ -131,3 +131,10 @@ html[dir=rtl] .hx-check{margin:4px 0 4px 14px}
 .hx-hit{color:#4b2497;background:var(--lav);padding:1px 6px;border-radius:6px}
 tr.hx-best td{background:#f3eefd}
 .hx-alert.breach{border-color:#e8b4b4}
+
+/* global back bar */
+.hx-backbar{margin:16px 0 12px;display:flex}
+.hx-backbtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 16px;border:1px solid var(--line);border-radius:99px;background:#fff;color:#4b2497;font:inherit;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 1px 3px rgba(75,36,151,.08)}
+.hx-backbtn:hover{background:var(--lav)}.hx-backbtn:focus-visible{outline:3px solid #a78bfa;outline-offset:2px}
+html[dir="rtl"] .hx-backbtn svg,[dir="rtl"] .hx-backbtn svg{transform:scaleX(-1)}
+.img-missing{display:none!important}

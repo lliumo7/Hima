@@ -58,7 +58,7 @@ window.openRiskFile=H.openRiskFile;
 H.registerPage('organizer',{portal:'organizer',
  build(){return `
  <div class="org-pro-dashboard">
-  <section class="org-hero"><img src="assets/events/hero.jpg" alt="" class="org-hero-image" onerror="this.style.display='none'">
+  <section class="org-hero"><img src="assets/events/hero.jpg" alt="" class="org-hero-image">
    <div class="org-hero-copy"><span class="org-eyebrow">${T('حِمى — بوابة المنظم','HIMA — Organizer portal')}</span><h2>${T('مرحبًا بك في بوابة منظم الفعاليات','Welcome to the event organizer portal')}</h2><p>${T('سجّل فعالياتك، واطلب التأمين، وقارن العروض، وتابع الوثائق والمطالبات من مكان واحد.','Register events, request insurance, compare offers and track policies and claims in one place.')}</p><button class="org-hero-button" onclick="showPage('organizerCreate')" type="button">＋ ${T('إضافة فعالية جديدة','Add a new event')}</button></div></section>
   <section class="org-kpi-grid">
    <article class="org-kpi org-kpi-purple"><span class="org-kpi-icon" data-hima-icon="calendar"></span><div><small>${T('إجمالي الفعاليات','Total events')}</small><strong id="oK1">0</strong></div></article>

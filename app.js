@@ -137,6 +137,7 @@ HIMA.mount=(id,force)=>{
   if(force||el.dataset.lang!==state.lang){
     const snap=(el.dataset.lang&&force!=='fresh')?snapshotForms(el):null;
     el.innerHTML=def.build();el.dataset.lang=state.lang;
+    if(id!==HIMA.homeOf(def.portal))el.insertAdjacentHTML('afterbegin',HIMA.backBar());
     if(def.afterBuild)def.afterBuild(el);
     if(snap)restoreForms(el,snap);
     if(window.HIMAIcons)HIMAIcons.hydrate(el);
@@ -145,6 +146,8 @@ HIMA.mount=(id,force)=>{
 };
 HIMA.refresh=(id)=>{id=id||state.page;const def=HIMA.pages[id];if(!def||!def.refresh)return;def.refresh($(id));if(window.HIMAIcons)HIMAIcons.hydrate($(id))};
 HIMA.homeOf=p=>p==='organizer'?'organizer':'insurer';
+/* consistent back bar at the top of every inner page: previous page in this portal, else the portal home */
+HIMA.backBar=()=>`<div class="hx-backbar"><button type="button" class="hx-backbtn" onclick="goBack()" aria-label="${esc(T('رجوع إلى الصفحة السابقة','Back to the previous page'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg><span>${esc(T('رجوع','Back'))}</span></button></div>`;
 function showPage(id,opts={}){
   const def=HIMA.pages[id];if(!def)return false;
   if(state.portal&&def.portal!==state.portal)return false;
