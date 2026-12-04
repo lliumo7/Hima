@@ -1,12 +1,15 @@
 (function () {
   const paths = {
+    control: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M7 11l3-3 3 2 4-4"/>',
+    radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/><path d="M12 12 19 6"/>',
+    capital: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+    gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-6"/><circle cx="12" cy="17" r="1.2"/>',
+    brain: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V4a3 3 0 0 0-3 0Z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     close: '<path d="m18 6-12 12M6 6l12 12"/>',
     externalLink: '<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>',
     home: '<path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9"/><path d="M9 20v-6h6v6"/>',
     search: '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
-    ticket: '<path d="M3 7a2 2 0 0 0 0 4v2a2 2 0 0 0 0 4h18a2 2 0 0 0 0-4v-2a2 2 0 0 0 0-4H3Z"/><path d="M13 7v2m0 3v2m0 3v1"/>',
-    wallet: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v16H6a3 3 0 0 1-3-3V6.5Z"/><path d="M3 8h17m-4 5h4"/>',
     claim: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8m-8 4h5"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
@@ -29,7 +32,6 @@
     zap: '<path d="m13 2-3 9h7l-6 11 1-9H5l8-11Z"/>',
     chart: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-5 5"/><path d="M19 14V9h-5"/>',
     location: '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
-    creditCard: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20m-15 5h4"/>',
     upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5m5-5v12"/>',
     checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
     xCircle: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',
@@ -38,16 +40,7 @@
     plusCircle: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8m-4-4h8"/>',
   };
 
-  const navIcons = {
-    overview: 'home',
-    events: 'search',
-    booking: 'ticket',
-    wallet: 'wallet',
-    incident: 'claim',
-    account: 'user',
-    organizer: 'building',
-    insurer: 'shieldCheck',
-  };
+  const navIcons = {organizer: 'building', insurer: 'shieldCheck'};
 
   function iconMarkup(name, directional = false, extraClass = '') {
     const pathsForIcon = paths[name];
@@ -88,24 +81,11 @@
       element.dataset.himaIconRendered = name;
     });
 
-    const roleActions = ['customerRoleAction', 'organizerRoleAction', 'insurerRoleAction'];
-    roleActions.forEach((id) => {
-      const action = document.getElementById(id);
-      if (!action || (root !== document && root !== action && !root.contains?.(action))) return;
-      if (action.querySelector('[data-hima-icon="arrowLeft"]')) return;
-      const arrow = document.createElement('b');
-      arrow.dataset.himaIcon = 'arrowLeft';
-      arrow.dataset.himaDirectional = 'true';
-      arrow.setAttribute('aria-hidden', 'true');
-      action.append(arrow);
-      hydrate(arrow);
-    });
-
     find(root, '.pill.green, .pill.amber, .pill.red').forEach((badge) => {
       if (badge.querySelector(':scope > .hima-status-icon')) return;
       const text = badge.textContent.trim();
       const name = badge.classList.contains('green')
-        ? /شهادة|policy|certificate/i.test(text) ? 'shieldCheck' : 'checkCircle'
+        ? /policy|وثيقة/i.test(text) ? 'shieldCheck' : 'checkCircle'
         : badge.classList.contains('red')
           ? 'xCircle'
           : /بيانات افتراضية|demo|illustrative/i.test(text)
@@ -131,6 +111,7 @@
     });
   }
 
+  window.HIMAIcons = { hydrate, iconMarkup };
   hydrate();
   const observer = new MutationObserver((records) => {
     const roots = new Set();

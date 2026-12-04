@@ -1,281 +1,378 @@
-/* HIMA workflow upgrade — organizer event publishing + dedicated role pages */
+/* HIMA workflows — ORGANIZER portal pages + shared helpers (unified risk file, event/claim/incident forms). */
 (function(){
-  const $ = (id)=>document.getElementById(id);
-  const safe = (v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const load = (key, fallback=[])=>{try{return JSON.parse(localStorage.getItem('hima:'+key))??fallback}catch{return fallback}};
-  const save = (key,val)=>{try{localStorage.setItem('hima:'+key,JSON.stringify(val))}catch(e){console.warn('HIMA local storage unavailable',e)}};
-  let customEvents = load('organizerEvents',[]);
-  let editingId = null;
-  const categoryNames={sports:'مباراة رياضية',concert:'حفلة غنائية',gaming:'ألعاب ورياضات إلكترونية',festival:'مهرجان',exhibition:'معرض',entertainment:'فعالية ترفيهية'};
-  const categoryPhotos={sports:'sports',concert:'concert',gaming:'gaming',festival:'festival',exhibition:'exhibition',entertainment:'entertainment'};
-  const getEventInsuranceStatus=(e)=>{const requests=(state.eventInsuranceRequests||[]).filter(r=>(r.eventId&&String(r.eventId)===String(e.id))||(!r.eventId&&r.eventName&&r.eventName===e.name));const latest=requests.slice().sort((a,b)=>String(a.submittedAt||'').localeCompare(String(b.submittedAt||''))).slice(-1)[0];return latest?.status||e.insuranceStatus||load('seededInsuranceStatuses',{})[e.id]||'لم يُطلب تأمين الفعالية'};
-  const eventStatusLabel=(e)=>{const status=getEventInsuranceStatus(e);return status==='مقبول'?'مؤمّنة — تمت الموافقة':status==='مرفوض'?'مرفوض — لا توجد تغطية':status==='قيد المراجعة'?'قيد مراجعة شركة التأمين':'لم يُطلب تأمين الفعالية'};
-  function page(id,title,sub,html){const s=document.createElement('section');s.className='page hima-work-page';s.id=id;s.innerHTML=`<div class="page-intro"><button class="text-btn" onclick="showPage('${id.startsWith('organizer')?'organizer':'insurer'}')">← العودة للرئيسية</button><span class="pill">${id.startsWith('organizer')?'بوابة منظم الفعالية':'بوابة شركة التأمين'}</span><h2>${title}</h2><p class="muted">${sub||''}</p></div>${html}`;document.querySelector('.app').insertBefore(s,$('footerText'));return s;}
-  function serviceCard(icon,title,desc,target){return `<button class="shortcut role-service-card" onclick="showPage('${target}')"><span class="shortcut-icon" data-hima-icon="${icon}"></span><b>${title}</b><small>${desc}</small><span class="service-link">فتح الخدمة ←</span></button>`}
-  function dashboardMarkup(role){
-    if(role==='organizer')return `
-      <div class="org-pro-dashboard">
-        <section class="org-hero">
-          <img src="assets/events/hero.jpg" alt="" class="org-hero-image" onerror="this.style.display='none'">
-          <div class="org-hero-copy"><span class="org-eyebrow">HIMA • حِمى | بوابة المنظم</span><h2>مرحبًا بك في بوابة منظم الفعاليات</h2><p>أدر فعالياتك، واطلب التأمين، وتابع حالة كل فعالية من مكان واحد.</p><button class="org-hero-button" onclick="showPage('organizerCreate')">＋ إضافة فعالية جديدة</button></div>
-        </section>
-        <section class="org-kpi-grid" aria-label="ملخص الفعاليات">
-          <article class="org-kpi org-kpi-purple"><span class="org-kpi-icon" data-hima-icon="calendar"></span><div><small>إجمالي الفعاليات</small><strong id="wfOrgEvents">0</strong></div></article>
-          <article class="org-kpi org-kpi-blue"><span class="org-kpi-icon" data-hima-icon="network"></span><div><small>فعاليات منشورة</small><strong id="wfOrgPublished">0</strong></div></article>
-          <article class="org-kpi org-kpi-amber"><span class="org-kpi-icon" data-hima-icon="shieldCheck"></span><div><small>طلبات تأمين قيد المراجعة</small><strong id="wfOrgPending">0</strong></div></article>
-          <article class="org-kpi org-kpi-lavender"><span class="org-kpi-icon" data-hima-icon="fileCheck"></span><div><small>وثائق صادرة</small><strong id="wfOrgPolicies">0</strong></div></article>
-        </section>
-        <section class="org-workflow-panel"><div class="org-section-title"><div><span class="org-section-kicker">خطواتك القادمة</span><h3>مسار إدارة الفعالية</h3><p>من إنشاء الفعالية حتى إصدار وثيقة التأمين</p></div><span class="org-section-symbol" data-hima-icon="layers"></span></div>
-          <div class="org-workflow-track"><button onclick="showPage('organizerCreate')"><span class="org-step-icon" data-hima-icon="plusCircle"></span><b>إنشاء الفعالية</b><small>أدخل بياناتها الأساسية</small></button><i></i><button onclick="showPage('organizerEvents')"><span class="org-step-icon" data-hima-icon="network"></span><b>نشر الفعالية</b><small>إتاحتها عبر المنصة</small></button><i></i><button onclick="showPage('organizerInsuranceRequest')"><span class="org-step-icon" data-hima-icon="shieldPlus"></span><b>طلب التأمين</b><small>اختر التغطيات المطلوبة</small></button><i></i><button onclick="showPage('organizerRequests')"><span class="org-step-icon" data-hima-icon="fileCheck"></span><b>المتابعة والوثيقة</b><small>تابع القرار والإصدار</small></button></div>
-        </section>
-        <section class="org-quick-panel"><div class="org-section-title"><div><span class="org-section-kicker">إنجاز أسرع</span><h3>الخدمات السريعة</h3></div><span class="org-section-symbol" data-hima-icon="zap"></span></div><div class="org-quick-actions"><button onclick="showPage('organizerCreate')"><span data-hima-icon="plusCircle"></span><b>إضافة فعالية جديدة</b><span class="org-action-arrow">←</span></button><button onclick="showPage('organizerInsuranceRequest')"><span data-hima-icon="shieldPlus"></span><b>طلب تأمين فعالية</b><span class="org-action-arrow">←</span></button><button onclick="showPage('organizerRequests')"><span data-hima-icon="fileSearch"></span><b>متابعة الطلبات</b><span class="org-action-arrow">←</span></button></div></section>
-        <div class="org-dashboard-bottom"><section class="org-events-panel"><div class="org-panel-heading"><div><span class="org-section-kicker">آخر التحديثات</span><h3>أحدث الفعاليات</h3><p>تابع الفعاليات وحالة النشر والتأمين بسرعة</p></div><button onclick="showPage('organizerEvents')">عرض الكل ←</button></div><div id="wfOrgRecentEvents" class="org-events-table-wrap"></div></section>
-          <aside class="org-insights-column"><section class="org-insight-card"><div class="org-panel-heading"><div><span class="org-section-kicker">ملخص سريع</span><h3>ملخص التأمين على الفعاليات</h3></div><span class="org-section-symbol" data-hima-icon="chart"></span></div><div class="org-insight-content"><div class="org-donut" id="wfOrgDonut"><span id="wfOrgPublishRate">0%</span></div><div class="org-insight-legend"><p><i class="dot-published"></i> مؤمّنة <b id="wfOrgInsuredLegend">0</b></p><p><i class="dot-pending"></i> قيد المراجعة <b id="wfOrgPendingLegend">0</b></p><p><i class="dot-draft"></i> لم يُطلب تأمينها <b id="wfOrgUninsuredLegend">0</b></p></div></div></section><section class="org-insight-card org-upcoming-card"><div class="org-panel-heading"><div><span class="org-section-kicker">لا تفوّت موعدًا</span><h3>الفعاليات القادمة</h3></div><span class="org-section-symbol" data-hima-icon="calendar"></span></div><div id="wfOrgUpcomingEvents" class="org-upcoming-list"></div></section></aside></div>
-        <div class="org-disclaimer"><span data-hima-icon="infoCircle"></span> نشر الفعالية يجعلها متاحة عبر المنصة، ولا يعني أن طلب تأمين الفعالية قد تمت الموافقة عليه.</div>
-      </div>`;
-    return `
-      <div class="ins-pro-dashboard" dir="rtl">
-        <section class="ins-pro-hero">
-          <div class="ins-pro-hero-copy">
-            <span class="ins-pro-eyebrow">HIMA • INSURANCE OPERATIONS</span>
-            <span class="ins-pro-kicker">بوابة شركة التأمين</span>
-            <h2>إدارة التأمين بوضوح وثقة</h2>
-            <p>استقبل طلبات تأمين الفعاليات من المنظمين، وقيّم المخاطر، وحدد التغطيات والأقساط، ثم أصدر الوثائق وتابع مطالبات تأمين التذاكر في مسارات مستقلة.</p>
-            <button class="ins-pro-primary" onclick="showPage('insurerRequests')"><span data-hima-icon="fileSearch"></span> مراجعة طلبات التأمين <span class="ins-pro-arrow">←</span></button>
-          </div>
-          <div class="ins-pro-hero-art" aria-hidden="true">
-            <div class="ins-pro-orbit ins-pro-orbit-a"></div><div class="ins-pro-orbit ins-pro-orbit-b"></div>
-            <div class="ins-pro-shield"><span data-hima-icon="shieldCheck"></span></div>
-            <span class="ins-pro-float ins-pro-float-one" data-hima-icon="fileCheck"></span>
-            <span class="ins-pro-float ins-pro-float-two" data-hima-icon="chart"></span>
-          </div>
-          <div class="ins-pro-hero-foot"><span class="ins-pro-live-dot"></span> مركز عمليات التأمين <b>•</b> لوحة متابعة موحدة</div>
-        </section>
+'use strict';
+const H=window.HIMA,D=H.D,{T,esc,fmtN,fmtSAR,fmtM,fmtPct,pill,LBL,evName,evVenue,ui,calc}=Object.assign({},H,{ui:H.ui,calc:H.calc});
+const $=id=>document.getElementById(id);
+const db=()=>H.db;
+const myEvents=()=>db().events.filter(e=>e.owner==='me'&&e.status!=='archived');
+const OPEN_REQ=['pending','offers_sent','offer_accepted'];
+const latestReq=eid=>db().requests.filter(r=>r.eventId===eid).slice(-1)[0];
+const eventInsCode=e=>{const r=latestReq(e.id);if(r)return r.status;return db().policies.some(p=>p.eventId===e.id)?'policy_issued':'none'};
+const photo=t=>`assets/events/${['sports','concert','gaming','festival','exhibition','entertainment'].includes(t)?t:'festival'}.jpg`;
+const row=(k,v)=>`<div class="hx-row"><span>${esc(k)}</span><b>${v}</b></div>`;
+const dateRange=e=>H.rng(e.start,e.end);
+H.helpers={myEvents,eventInsCode,photo,row,dateRange,OPEN_REQ,latestReq};
+const slug=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h.toString(36).toUpperCase()};
 
-        <section class="ins-pro-metrics" aria-label="ملخص أعمال شركة التأمين">
-          <button class="ins-pro-metric metric-purple" onclick="showPage('insurerRequests')"><span class="ins-pro-metric-icon" data-hima-icon="calendar"></span><span><small>طلبات تأمين الفعاليات</small><strong id="wfInsRequests">0</strong><em>طلبات المنظمين</em></span></button>
-          <button class="ins-pro-metric metric-amber" onclick="showPage('insurerRequests')"><span class="ins-pro-metric-icon" data-hima-icon="clock"></span><span><small>قيد المراجعة</small><strong id="wfInsPending">0</strong><em>بانتظار قرار المراجع</em></span></button>
-          <button class="ins-pro-metric metric-green" onclick="showPage('insurerPolicies')"><span class="ins-pro-metric-icon" data-hima-icon="fileCheck"></span><span><small>وثائق فعاليات صادرة</small><strong id="wfInsPolicies">0</strong><em>وثائق تأمين الفعاليات</em></span></button>
-          <button class="ins-pro-metric metric-blue" onclick="showPage('insurerClaims')"><span class="ins-pro-metric-icon" data-hima-icon="user"></span><span><small>مطالبات تأمين التذاكر</small><strong id="wfInsClaims">0</strong><em>مسار تأمين التذاكر</em></span></button>
-        </section>
+/* ---------- unified risk file (shared by organizer and insurer) ---------- */
+H.riskFileHTML=function(eventId,opts={}){
+  const f=calc.riskFile(eventId);if(!f)return ui.empty(T('لا توجد فعالية مختارة.','No event selected.'));
+  const e=f.event,r=f.risk;
+  const req=f.requests.slice(-1)[0];
+  const factors=r.factors.length?`<ul class="hx-factors">${r.factors.map(x=>`<li><span>${esc(x.label)}</span><b>+${x.pts}</b></li>`).join('')}</ul>`:'';
+  const clusters=!opts.insurer?`<p class="muted">${T('تنبيهات تراكم المخاطر على مستوى المحفظة متاحة لشركة التأمين فقط ولا تُعرض في بوابة المنظّم.','Portfolio-level risk-accumulation alerts are available to the insurer only and are not shown in the organizer portal.')}</p>`:f.clusters.length?f.clusters.map(c=>{const sc=calc.scenario(c,{lossPct:D.SETTINGS.defaultLossPct,limit:calc.internalLimit(c.city)});return `<div class="hx-mini-card"><b>${esc(LBL.city(c.city))} · ${esc(H.rng(c.start,c.end))}</b><span>${T('فعاليات مترابطة','Linked events')}: ${c.count} · ${T('إجمالي الحدود','Total limits')}: ${fmtM(c.limit)}</span><span>${T('الخطر المشترك','Shared hazard')}: ${esc(LBL.hazard(c.mainHazard))}</span><span class="pill ${sc.level==='breach'?'red':sc.level==='near'?'amber':'green'}">${sc.level==='breach'?T('يتجاوز حد التعرض','Exceeds exposure limit'):sc.level==='near'?T('قريب من الحد','Near limit'):T('ضمن الحد','Within limit')}</span>${opts.insurer?`<button type="button" class="btn secondary" onclick="hgo('insurerRadar',{clusterKey:'${esc(c.key)}'})">${T('فتح في الرادار','Open in Radar')}</button>`:''}</div>`}).join(''):`<p class="muted">${T('لا يوجد تجمع مخاطر مشترك مع فعاليات أخرى حاليًا.','No shared-risk cluster with other events at the moment.')}</p>`;
+  return `<div class="hx-riskfile">
+   <div class="hx-rf-head"><div><span class="pill">${T('ملف المخاطر الموحد','Unified risk file')}</span><h3>${esc(evName(e))}</h3><small class="muted">${esc(e.id)} · ${esc(LBL.type(e.type))}</small></div><div class="hx-score ${calc.levelClass(r.level)}"><b>${r.score}</b><small>/100 · ${esc(calc.levelLabel(r.level))}</small></div></div>
+   <div class="hx-cols">
+    <section><h4>${T('بيانات الفعالية','Event data')}</h4>
+     ${row(T('المدينة / المنطقة','City / region'),esc(LBL.city(e.city))+' / '+esc(LBL.region(e.region)))}
+     ${row(T('الموقع','Venue'),esc(evVenue(e)))}
+     ${row(T('تاريخ البداية والنهاية','Start – end date'),esc(dateRange(e)))}
+     ${row(T('بيانات الترخيص','Licence'),esc(e.license||'—'))}
+     ${row(T('الميزانية','Budget'),fmtSAR(e.budget))}
+     ${row(T('قيمة التعرض المالي','Financial exposure'),fmtSAR(e.exposure))}
+     ${row(T('الموقع','Venue type'),e.mode==='indoor'?T('داخلي','Indoor'):T('خارجي','Outdoor'))}
+     ${row(T('عدد الحضور (اختياري)','Attendance (optional)'),e.attendance?fmtN(e.attendance):T('غير مُدخل','Not provided'))}
+     ${row(T('حدود التغطية المطلوبة','Requested coverage limit'),fmtSAR(e.limit))}
+     ${row(T('معرّف المورد الحرج','Critical supplier ID'),esc(e.supplier||'—'))}
+    </section>
+    <section><h4>${T('مؤشر المخاطر الاسترشادي','Indicative risk indicator')}</h4>
+     ${factors}
+     ${!r.attendanceProvided?`<p class="muted">${T('لم يُدخل عدد الحضور؛ حُسب المؤشر دون هذا العامل.','Attendance not provided; the score was computed without this factor.')}</p>`:''}
+     <p class="muted small">${T('مؤشر توضيحي مبني على قواعد حسابية، لا يُستخدم وحده للتسعير أو قرار القبول.','Illustrative rule-based indicator; not to be used alone for pricing or acceptance decisions.')}</p>
+    </section>
+   </div>
+   <h4>${T('التغطيات والطلبات','Covers & requests')}</h4>
+   ${req?`<div class="hx-mini-card"><b>${esc(req.id)} ${pill(req.status)}</b><span>${T('الحد المطلوب','Requested limit')}: ${fmtSAR(req.limit)}</span>${ui.cover(req.coverages)}</div>`:`<p class="muted">${T('لم يُقدَّم طلب تأمين بعد.','No insurance request yet.')}</p>`}
+   <h4>${T('الوثائق','Policies')}</h4>
+   ${f.policies.length?f.policies.map(p=>`<div class="hx-mini-card"><b>${esc(p.id)} ${pill(H.policyStatus(p))}</b><span>${T('الحد','Limit')}: ${fmtSAR(p.limit)} · ${T('القسط','Premium')}: ${fmtSAR(p.premium)} · ${T('التحمل','Deductible')}: ${fmtPct(p.deductiblePct)}</span>${ui.cover(p.coverages)}</div>`).join(''):`<p class="muted">${T('لا توجد وثائق.','No policies.')}</p>`}
+   <h4>${T('الحوادث والمطالبات','Incidents & claims')}</h4>
+   ${f.incidents.length||f.claims.length?`<p>${T('حوادث','Incidents')}: <b>${f.incidents.length}</b> · ${T('مطالبات','Claims')}: <b>${f.claims.length}</b></p>`:`<p class="muted">${T('لا توجد حوادث أو مطالبات.','No incidents or claims.')}</p>`}
+   <h4>${T('تراكم المخاطر','Risk accumulation')}</h4>${clusters}
+  </div>`;
+};
+H.openRiskFile=(id,insurer)=>H.openModal(T('ملف المخاطر الموحد','Unified risk file'),H.riskFileHTML(id,{insurer}),{wide:true});
+window.openRiskFile=H.openRiskFile;
 
-        <section class="ins-pro-main-grid">
-          <div class="ins-pro-workflow panel-surface">
-            <div class="ins-pro-section-head"><div><span class="ins-pro-section-kicker">WORKFLOW</span><h3>كيف تعمل بوابة شركة التأمين؟</h3><p>مسار واضح من استلام الطلب حتى متابعة الوثيقة.</p></div><span class="ins-pro-head-icon" data-hima-icon="layers"></span></div>
-            <div class="ins-pro-steps">
-              <button onclick="showPage('insurerRequests')"><span>01</span><b>استلام الطلب</b><small>استقبال طلب المنظم وبيانات الفعالية</small></button>
-              <i></i>
-              <button onclick="showPage('insurerRisk')"><span>02</span><b>تقييم المخاطر</b><small>مراجعة السلامة ومؤشرات المخاطر</small></button>
-              <i></i>
-              <button onclick="showPage('insurerCoverage')"><span>03</span><b>تحديد التغطية والقسط</b><small>مراجعة الشروط والسعر التأميني</small></button>
-              <i></i>
-              <button onclick="showPage('insurerPolicies')"><span>04</span><b>إصدار الوثيقة</b><small>إصدار الوثيقة بعد الموافقة</small></button>
-            </div>
-          </div>
-          <aside class="ins-pro-quick panel-surface">
-            <div class="ins-pro-section-head"><div><span class="ins-pro-section-kicker">QUICK ACCESS</span><h3>إجراءات سريعة</h3><p>انتقلي مباشرة إلى الخدمة المطلوبة.</p></div><span class="ins-pro-head-icon" data-hima-icon="zap"></span></div>
-            <button class="ins-pro-action" onclick="showPage('insurerRequests')"><span class="ins-pro-action-icon" data-hima-icon="fileSearch"></span><span><b>مراجعة طلبات جديدة</b><small>طلبات تأمين الفعاليات</small></span><span class="ins-pro-action-arrow">←</span></button>
-            <button class="ins-pro-action" onclick="showPage('insurerClaims')"><span class="ins-pro-action-icon" data-hima-icon="claim"></span><span><b>مراجعة المطالبات</b><small>مطالبات تأمين التذاكر</small></span><span class="ins-pro-action-arrow">←</span></button>
-            <button class="ins-pro-action" onclick="showPage('insurerReports')"><span class="ins-pro-action-icon" data-hima-icon="chart"></span><span><b>عرض التقارير</b><small>ملخص الأداء والقرارات</small></span><span class="ins-pro-action-arrow">←</span></button>
-          </aside>
-        </section>
+/* ---------- ORGANIZER DASHBOARD ---------- */
+H.registerPage('organizer',{portal:'organizer',
+ build(){return `
+ <div class="org-pro-dashboard">
+  <section class="org-hero"><img src="assets/events/hero.jpg" alt="" class="org-hero-image" onerror="this.style.display='none'">
+   <div class="org-hero-copy"><span class="org-eyebrow">${T('حِمى — بوابة المنظم','HIMA — Organizer portal')}</span><h2>${T('مرحبًا بك في بوابة منظم الفعاليات','Welcome to the event organizer portal')}</h2><p>${T('سجّل فعالياتك، واطلب التأمين، وقارن العروض، وتابع الوثائق والمطالبات من مكان واحد.','Register events, request insurance, compare offers and track policies and claims in one place.')}</p><button class="org-hero-button" onclick="showPage('organizerCreate')" type="button">＋ ${T('إضافة فعالية جديدة','Add a new event')}</button></div></section>
+  <section class="org-kpi-grid">
+   <article class="org-kpi org-kpi-purple"><span class="org-kpi-icon" data-hima-icon="calendar"></span><div><small>${T('إجمالي الفعاليات','Total events')}</small><strong id="oK1">0</strong></div></article>
+   <article class="org-kpi org-kpi-amber"><span class="org-kpi-icon" data-hima-icon="shieldCheck"></span><div><small>${T('طلبات قيد المتابعة','Open requests')}</small><strong id="oK2">0</strong></div></article>
+   <article class="org-kpi org-kpi-blue"><span class="org-kpi-icon" data-hima-icon="layers"></span><div><small>${T('عروض بانتظار قرارك','Offers awaiting you')}</small><strong id="oK3">0</strong></div></article>
+   <article class="org-kpi org-kpi-lavender"><span class="org-kpi-icon" data-hima-icon="fileCheck"></span><div><small>${T('وثائق صادرة','Policies issued')}</small><strong id="oK4">0</strong></div></article>
+  </section>
+  <section class="org-workflow-panel"><div class="org-section-title"><div><span class="org-section-kicker">${T('خطواتك القادمة','Your next steps')}</span><h3>${T('مسار تأمين الفعالية','Event insurance journey')}</h3><p>${T('من تسجيل الفعالية حتى المطالبة','From registering the event to claims')}</p></div><span class="org-section-symbol" data-hima-icon="layers"></span></div>
+   <div class="org-workflow-track"><button onclick="showPage('organizerCreate')" type="button"><span class="org-step-icon" data-hima-icon="plusCircle"></span><b>${T('تسجيل الفعالية','Register event')}</b><small>${T('بياناتها وملف المخاطر','Data & risk file')}</small></button><i></i><button onclick="showPage('organizerInsuranceRequest')" type="button"><span class="org-step-icon" data-hima-icon="shieldPlus"></span><b>${T('طلب التأمين','Request insurance')}</b><small>${T('اختر التغطيات','Choose covers')}</small></button><i></i><button onclick="showPage('organizerRequests')" type="button"><span class="org-step-icon" data-hima-icon="layers"></span><b>${T('مقارنة العروض','Compare offers')}</b><small>${T('الأقساط والاستثناءات والتحمل','Premiums, exclusions, deductible')}</small></button><i></i><button onclick="showPage('organizerPolicies')" type="button"><span class="org-step-icon" data-hima-icon="fileCheck"></span><b>${T('الوثيقة والمطالبات','Policy & claims')}</b><small>${T('المتابعة والتجديد','Follow up & renew')}</small></button></div></section>
+  <div class="org-dashboard-bottom"><section class="org-events-panel"><div class="org-panel-heading"><div><span class="org-section-kicker">${T('آخر التحديثات','Latest')}</span><h3>${T('أحدث الفعاليات','Latest events')}</h3></div><button onclick="showPage('organizerEvents')" type="button">${T('عرض الكل','View all')} ←</button></div><div id="oRecent" class="org-events-table-wrap"></div></section>
+   <aside class="org-insights-column"><section class="org-insight-card"><div class="org-panel-heading"><div><span class="org-section-kicker">${T('ملخص سريع','Quick summary')}</span><h3>${T('تأمين الفعاليات','Events insurance')}</h3></div></div><div class="org-insight-content"><div class="org-donut" id="oDonut"><span id="oDonutTxt">0%</span></div><div class="org-insight-legend"><p><i class="dot-published"></i> ${T('مؤمّنة','Insured')} <b id="oLg1">0</b></p><p><i class="dot-pending"></i> ${T('قيد المتابعة','In progress')} <b id="oLg2">0</b></p><p><i class="dot-draft"></i> ${T('لم يُطلب تأمينها','Not requested')} <b id="oLg3">0</b></p></div></div></section>
+    <section class="org-insight-card org-upcoming-card"><div class="org-panel-heading"><div><span class="org-section-kicker">${T('لا تفوّت موعدًا','Stay on schedule')}</span><h3>${T('الفعاليات القادمة','Upcoming events')}</h3></div></div><div id="oUpcoming" class="org-upcoming-list"></div></section></aside></div>
+  ${ui.disclaimer(T('بيانات تجريبية: الطلبات والعروض والوثائق هنا للتوضيح فقط، وقرار القبول والتسعير وإصدار الوثيقة من اختصاص شركة التأمين.','Demo data: requests, offers and policies here are illustrative only; acceptance, pricing and policy issuance are decided by the insurer.'))}
+ </div>`},
+ refresh(){
+  const ev=myEvents(),reqs=db().requests.filter(r=>r.owner==='me'),pol=db().policies.filter(p=>p.owner==='me');
+  $('oK1').textContent=ev.length;$('oK2').textContent=reqs.filter(r=>OPEN_REQ.includes(r.status)).length;$('oK3').textContent=reqs.filter(r=>r.status==='offers_sent').length;$('oK4').textContent=pol.length;
+  const codes=ev.map(eventInsCode),ins=codes.filter(c=>c==='policy_issued').length,prog=codes.filter(c=>OPEN_REQ.includes(c)).length,none=ev.length-ins-prog;
+  const pct=ev.length?Math.round(ins/ev.length*100):0;$('oDonut').style.setProperty('--org-pct',pct+'%');$('oDonutTxt').textContent=pct+'%';$('oLg1').textContent=ins;$('oLg2').textContent=prog;$('oLg3').textContent=none;
+  const recent=ev.slice().sort((a,b)=>b.start.localeCompare(a.start)).slice(0,5);
+  $('oRecent').innerHTML=recent.length?`<table class="org-events-table"><thead><tr><th>${T('الفعالية','Event')}</th><th>${T('التاريخ','Date')}</th><th>${T('حالة التأمين','Insurance')}</th><th>${T('الحالة','Status')}</th></tr></thead><tbody>${recent.map(e=>`<tr class="org-event-row" tabindex="0" role="button" onclick="openRiskFile('${e.id}')" onkeydown="if(event.key==='Enter')openRiskFile('${e.id}')"><td><b>${esc(evName(e))}</b><small>${esc(LBL.city(e.city))}</small></td><td>${esc(e.start)}</td><td><span class="org-status status-neutral">${esc(H.stLabel(eventInsCode(e)))}</span></td><td><span class="org-status status-neutral">${esc(H.stLabel(H.eventStatus(e)))}</span></td></tr>`).join('')}</tbody></table>`:`<div class="org-table-empty">${T('لا توجد فعاليات بعد.','No events yet.')}</div>`;
+  const up=ev.filter(e=>e.end>=H.today()).sort((a,b)=>a.start.localeCompare(b.start)).slice(0,3);
+  $('oUpcoming').innerHTML=up.length?up.map(e=>`<div class="org-upcoming-item"><span class="org-upcoming-date">${esc(e.start)}</span><div><b>${esc(evName(e))}</b><small>${esc(LBL.city(e.city))}</small></div></div>`).join(''):`<div class="org-upcoming-empty">${T('لا توجد فعاليات قادمة.','No upcoming events.')}</div>`;
+ }});
 
-        <section class="ins-pro-services">
-          <div class="ins-pro-section-head"><div><span class="ins-pro-section-kicker">INSURANCE SERVICES</span><h3>خدمات شركة التأمين</h3><p>كل خدمة مستقلة وتفتح صفحتها الخاصة دون تكرار لوحة التحكم.</p></div></div>
-          <div class="ins-pro-service-grid">
-            <button class="ins-pro-service" onclick="showPage('insurerRequests')"><span class="ins-pro-service-icon" data-hima-icon="fileSearch"></span><b>طلبات تأمين الفعاليات</b><small>استقبال طلبات المنظمين ومراجعتها واتخاذ القرار.</small><em>فتح الطلبات <span>←</span></em></button>
-            <button class="ins-pro-service" onclick="showPage('insurerRisk')"><span class="ins-pro-service-icon" data-hima-icon="shieldCheck"></span><b>تقييم المخاطر</b><small>مراجعة مؤشرات المخاطر والسلامة لكل فعالية.</small><em>تقييم المخاطر <span>←</span></em></button>
-            <button class="ins-pro-service" onclick="showPage('insurerCoverage')"><span class="ins-pro-service-icon" data-hima-icon="layers"></span><b>التغطيات وعروض الأسعار</b><small>تحديد التغطيات والقسط والشروط التأمينية.</small><em>مراجعة التغطيات <span>←</span></em></button>
-            <button class="ins-pro-service" onclick="showPage('insurerPolicies')"><span class="ins-pro-service-icon" data-hima-icon="fileCheck"></span><b>وثائق التأمين</b><small>متابعة وثائق تأمين الفعاليات الصادرة وحالاتها.</small><em>عرض الوثائق <span>←</span></em></button>
-            <button class="ins-pro-service" onclick="showPage('insurerClaims')"><span class="ins-pro-service-icon" data-hima-icon="user"></span><b>مطالبات تأمين التذاكر</b><small>مراجعة مطالبات تأمين التذاكر في مسار مستقل.</small><em>فتح المطالبات <span>←</span></em></button>
-            <button class="ins-pro-service" onclick="showPage('insurerReports')"><span class="ins-pro-service-icon" data-hima-icon="chart"></span><b>التقارير والإحصائيات</b><small>ملخص الطلبات والقرارات والوثائق والمطالبات.</small><em>عرض التقارير <span>←</span></em></button>
-          </div>
-        </section>
-        <div class="ins-pro-note"><span data-hima-icon="infoCircle"></span><p><b>تنبيه تشغيلي:</b> طلبات تأمين الفعاليات تخص المنظم، أما مطالبات تأمين التذاكر فتخص تأمين التذاكر؛ ويُراجع كل مسار بشكل مستقل.</p></div>
-      </div>`;
-  }
-  function addPageNav(){
-    const groups=document.querySelectorAll('[data-portal-menu]');
-    const org=document.querySelector('[data-portal-menu="organizer"]');
-    const ins=document.querySelector('[data-portal-menu="insurer"]');
-    [org,ins].forEach(root=>root?.querySelectorAll('.drawer-link').forEach(b=>b.remove()));
-    const add=(root,items)=>{if(!root)return;items.forEach(([label,icon,id])=>{if(root.querySelector(`[data-wf-page="${id}"]`))return;const b=document.createElement('button');b.className='drawer-link';b.dataset.wfPage=id;b.innerHTML=`<span class="drawer-icon" data-hima-icon="${icon}"></span><span class="link-label">${label}</span><span class="link-arrow" data-hima-icon="chevronLeft" data-hima-directional="true"></span>`;b.onclick=()=>{closeDrawer();showPage(id)};root.appendChild(b)})};
-    add(org,[['الرئيسية','dashboard','organizer'],['جميع الفعاليات','calendar','organizerEvents'],['إضافة فعالية','plusCircle','organizerCreate'],['طلب تأمين فعالية','shieldPlus','organizerInsuranceRequest'],['متابعة طلبات التأمين','fileSearch','organizerRequests'],['المخاطر والسلامة','shieldCheck','organizerRisk'],['وثائق التأمين','fileCheck','organizerPolicies']]);
-    add(ins,[['الرئيسية','dashboard','insurer'],['طلبات تأمين الفعاليات','fileSearch','insurerRequests'],['تقييم المخاطر','shieldCheck','insurerRisk'],['التغطيات وعروض الأسعار','layers','insurerCoverage'],['وثائق التأمين','fileCheck','insurerPolicies'],['مطالبات تأمين التذاكر','claim','insurerClaims'],['التقارير والإحصائيات','chart','insurerReports']]);
-    if(window.HIMAIcons?.hydrate)window.HIMAIcons.hydrate(document);
-  }
-  function initStructure(){
-    state.eventInsuranceRequests=load('eventInsuranceRequests',state.eventInsuranceRequests||[]);
-    state.eventPolicies=load('eventPolicies',state.eventPolicies||[]);
-    const oldOrg=$('organizer'),oldIns=$('insurer');if(!oldOrg||!oldIns)return;
-    oldOrg.id='organizerInsuranceRequest';
-    oldOrg.classList.add('hima-work-page');
-    oldIns.id='insurerRequests';oldIns.classList.add('hima-work-page');
-    const orgDash=document.createElement('section');orgDash.className='page';orgDash.id='organizer';orgDash.innerHTML=dashboardMarkup('organizer');document.querySelector('.app').insertBefore(orgDash,$('organizerInsuranceRequest'));
-    const insDash=document.createElement('section');insDash.className='page';insDash.id='insurer';insDash.innerHTML=dashboardMarkup('insurer');document.querySelector('.app').insertBefore(insDash,$('insurerRequests'));
-    page('organizerEvents','إدارة جميع الفعاليات','تابع الفعاليات المنشورة والمسودات والمنتهية، وعدّلها أو أوقف نشرها.','<div class="section-heading"><button class="btn" onclick="showPage(\'organizerCreate\')">+ إضافة فعالية</button></div><div id="wfOrganizerEventList" class="event-grid"></div>');
-    page('organizerCreate','إضافة فعالية جديدة','أدخل تفاصيل الفعالية واختر نوعها؛ ستُستخدم الصورة المناسبة تلقائيًا عند عرض الفعالية.','<div class="card"><form id="wfEventForm" class="grid"><div class="field span6"><label>اسم الفعالية</label><input id="wfEventName" required maxlength="100" placeholder="مثال: نهائي بطولة كرة القدم"></div><div class="field span6"><label>نوع الفعالية</label><select id="wfEventCategory"><option value="sports">مباراة رياضية</option><option value="concert">حفلة غنائية</option><option value="gaming">ألعاب ورياضات إلكترونية</option><option value="festival">مهرجان</option><option value="exhibition">معرض</option><option value="entertainment">فعالية ترفيهية</option></select></div><div class="field span6"><label>المنطقة</label><select id="wfEventRegion" required></select></div><div class="field span6"><label>المدينة</label><select id="wfEventCity" required><option value="">اختاري المنطقة أولًا</option></select></div><div class="field span6"><label>الموقع / المكان</label><input id="wfEventVenue" required placeholder="اسم الملعب أو الموقع"></div><div class="field span6"><label>تاريخ الفعالية</label><input id="wfEventDate" type="date" required></div><div class="field span6"><label>سعر التذكرة الأساسي (ريال)</label><input id="wfEventPrice" type="number" min="0" value="100" required></div><div class="field span6"><label>عدد التذاكر المتاحة</label><input id="wfEventCapacity" type="number" min="1" value="500" required></div><div class="field span12"><label>وصف الفعالية</label><textarea id="wfEventDescription" rows="3" placeholder="اكتب وصفًا مختصرًا للفعالية"></textarea></div><div class="field span12"><label class="check"><input id="wfEventPublish" type="checkbox" checked> نشر الفعالية بعد الحفظ</label><small class="muted">يمكنك حفظها كمسودة ونشرها لاحقًا.</small></div><div class="span12"><button class="btn" type="submit">حفظ الفعالية</button><button class="btn secondary" type="button" onclick="showPage(\'organizerEvents\')">إلغاء</button></div></form></div>');
-    page('organizerRequests','طلبات التأمين الخاصة بي','هذه الطلبات مستقلة عن نشر الفعاليات والحجوزات.','<div id="wfOrgRequestsList" class="request-list"></div>');
-    page('organizerRisk','المخاطر ومؤشرات السلامة','ملخص عوامل المخاطر للفعاليات التي أضافها المنظم.','<div id="wfOrgRiskList" class="request-list"></div>');
-    page('organizerPolicies','وثائق التأمين','الوثائق التجريبية الصادرة بعد موافقة شركة التأمين.','<div id="wfOrgPoliciesList" class="request-list"></div>');
-    page('insurerRisk','تقييم مخاطر الفعاليات','مراجعة بيانات السلامة ومؤشر المخاطر التوضيحي لكل طلب وارد.','<div id="wfInsRiskList" class="request-list"></div>');
-    page('insurerCoverage','التغطيات وعروض الأسعار','مراجعة التغطيات المطلوبة والقسط المقترح والقرار المرتبط بكل طلب.','<div id="wfInsCoverageList" class="request-list"></div>');
-    page('insurerReports','التقارير والإحصائيات','ملخص تجريبي لطلبات تأمين الفعاليات والوثائق ومطالبات تأمين التذاكر.','<div id="wfInsReports" class="stats"></div><div id="wfInsReportDetails" hidden></div>');
-    // Split insurer claim review into its own service page.
-    const claimsCard=$('claimsListCard'),claimStats=$('claimInsurerStats'),controls=$('reviewControls');
-    const claimsPage=$('insurerClaims')||page('insurerClaims','مطالبات تأمين التذاكر','هذا المسار مخصص لمراجعة مطالبات تأمين التذاكر، وهو مستقل عن طلبات تأمين الفعاليات.','<div id="wfClaimsMount"></div>');
-    const mount=$('wfClaimsMount');if(mount){if(claimStats)mount.appendChild(claimStats);if(claimsCard)mount.appendChild(claimsCard);if(controls)mount.appendChild(controls)}
-    // Add a dedicated event selector to the existing event-insurance request form.
-    const details=$('eventDetails');if(details&&!$('wfInsuranceEventSelect')){const f=document.createElement('div');f.className='field';f.innerHTML='<label for="wfInsuranceEventSelect">اختيار الفعالية لطلب التأمين</label><select id="wfInsuranceEventSelect"><option value="">اختاري فعالية مسجلة</option></select><small class="muted">طلب التأمين لا ينشر الفعالية؛ النشر يتم من إدارة الفعاليات.</small>';details.insertBefore(f,details.children[2]||null);}
-    const orgRegion=$('wfEventRegion');if(orgRegion&&typeof HIMA_REGIONS!=='undefined'){orgRegion.innerHTML=Object.keys(HIMA_REGIONS).map(r=>`<option value="${safe(r)}">${safe(r)}</option>`).join('');orgRegion.addEventListener('change',updateWfEventCities);updateWfEventCities();}
-    $('wfEventForm').addEventListener('submit',saveOrganizerEvent);
-    $('wfInsuranceEventSelect')?.addEventListener('change',fillInsuranceFormFromEvent);
-    addPageNav();renderAll();
-  }
-  function updateWfEventCities(selected=''){const region=$('wfEventRegion')?.value,city=$('wfEventCity');if(!city)return;const cities=(typeof HIMA_REGIONS!=='undefined'&&HIMA_REGIONS[region])||[];city.innerHTML='<option value="">اختاري المدينة</option>'+cities.map(c=>`<option value="${safe(c)}">${safe(c)}</option>`).join('');if(selected&&cities.includes(selected))city.value=selected;}
-  function saveOrganizerEvent(ev){ev.preventDefault();const name=$('wfEventName').value.trim(),region=$('wfEventRegion').value,city=$('wfEventCity').value.trim(),venue=$('wfEventVenue').value.trim(),date=$('wfEventDate').value,price=Number($('wfEventPrice').value),capacity=Number($('wfEventCapacity').value),category=$('wfEventCategory').value;
-    if(!name||!region||!city||!venue||!date||!Number.isFinite(price)||price<0||!Number.isFinite(capacity)||capacity<1){alert('تأكدي من تعبئة بيانات الفعالية بشكل صحيح.');return}
-    const record={id:editingId||('org-'+Date.now()),category,name,region,city,venue,date,price,capacity,description:$('wfEventDescription').value.trim(),published:$('wfEventPublish').checked,insuranceStatus:'غير مطلوب',createdAt:new Date().toISOString(),organizerCreated:true};
-    if(editingId){const i=customEvents.findIndex(x=>x.id===editingId);if(i>=0)customEvents[i]={...customEvents[i],...record,insuranceStatus:customEvents[i].insuranceStatus};}else customEvents.push(record);
-    editingId=null;save('organizerEvents',customEvents);$('wfEventForm').reset();$('wfEventPrice').value=100;$('wfEventCapacity').value=500;$('wfEventPublish').checked=true;renderAll();showPage('organizerEvents');
-  }
-  function renderOrganizerEventsList(){const box=$('wfOrganizerEventList');if(!box)return;const all=[...HIMA_EVENTS.filter(e=>!e.organizerCreated).map(e=>({...e,seeded:true,published:true,insuranceStatus:load('seededInsuranceStatuses',{})[e.id]||'لم يُطلب تأمين الفعالية'})),...customEvents].reverse();box.innerHTML=all.length?all.map(e=>`<article class="event-card"><div class="event-art"><img class="event-photo" src="${eventPhoto(e.category)}" onerror="this.onerror=null;this.src='./${categoryPhotos[e.category]||'festival'}.jpg'" alt="${safe(categoryNames[e.category])}"><span class="event-category-label">${safe(categoryNames[e.category])}</span></div><div class="event-card-body"><h4>${safe(e.name)}</h4><p class="muted">${safe(e.city)} • ${safe(e.date)} • ${Number(e.price).toLocaleString('ar-SA')} ر.س</p><div class="request-details">${e.published?'منشورة':'مسودة غير منشورة'} · ${safe(eventStatusLabel(e))}</div><div class="request-actions">${e.seeded?'<span class="pill">فعالية نموذجية</span>':`<button class="btn secondary" onclick="himaEditEvent('${e.id}')">تعديل</button><button class="btn secondary" onclick="himaTogglePublish('${e.id}')">${e.published?'إيقاف النشر':'نشر'}</button><button class="btn secondary" onclick="himaDeleteEvent('${e.id}')">حذف</button>`}<button class="btn" onclick="himaRequestInsurance('${e.id}')">طلب تأمين الفعالية</button></div></div></article>`).join(''):'<div class="empty">لم تضف فعاليات بعد. ابدئي بإضافة فعالية جديدة.</div>';
-  }
-  function eventPhoto(cat){return `assets/events/${categoryPhotos[cat]||'festival'}.jpg`}
-  function findEvent(id){return customEvents.find(x=>x.id===id)||HIMA_EVENTS.find(x=>x.id===id)}
-  window.himaEditEvent=(id)=>{const e=customEvents.find(x=>x.id===id);if(!e)return;editingId=id;$('wfEventName').value=e.name;$('wfEventCategory').value=e.category;$('wfEventRegion').value=e.region;updateWfEventCities(e.city);$('wfEventVenue').value=e.venue;$('wfEventDate').value=e.date;$('wfEventPrice').value=e.price;$('wfEventCapacity').value=e.capacity;$('wfEventDescription').value=e.description||'';$('wfEventPublish').checked=!!e.published;showPage('organizerCreate')};
-  window.himaTogglePublish=(id)=>{const e=customEvents.find(x=>x.id===id);if(!e)return;e.published=!e.published;save('organizerEvents',customEvents);renderAll()};
-  window.himaDeleteEvent=(id)=>{const e=customEvents.find(x=>x.id===id);if(!e)return;const hasReq=(state.eventInsuranceRequests||[]).some(r=>r.eventId===id);if(hasReq){e.published=false;e.archived=true;alert('للفعالية طلب تأمين مرتبط؛ تم إيقاف نشرها وأرشفتها للحفاظ على سجل الطلب.')}else if(!confirm('هل تريد حذف الفعالية؟'))return;else customEvents=customEvents.filter(x=>x.id!==id);save('organizerEvents',customEvents);renderAll()};
-  window.himaRequestInsurance=(id)=>{const e=findEvent(id);if(!e)return;fillInsuranceFormFromEventId(id);showPage('organizerInsuranceRequest');updateTicketSalesSummary()};
-  function fillInsuranceFormFromEventId(id){const e=findEvent(id);if(!e)return;const sel=$('wfInsuranceEventSelect');if(sel)sel.value=id;$('orgEventName').value=e.name;$('organizerType').value=e.category;$('organizerRegion').value=e.region;if(typeof updateOrganizerCities==='function')updateOrganizerCities();$('organizerCity').value=e.city;$('orgEventDate').value=e.date;$('orgEventDescription').value=e.description||'';$('capacity').value=e.capacity;$('attendance').value=Math.min(e.capacity,Math.round(e.capacity*.7));}
-  function fillInsuranceFormFromEvent(){fillInsuranceFormFromEventId($('wfInsuranceEventSelect').value)}
-  function renderRequestLists(){const req=state.eventInsuranceRequests||[];const box=$('wfOrgRequestsList');if(box)box.innerHTML=req.length?req.slice().reverse().map(r=>`<article class="request-card"><div class="request-card-head"><h3>${safe(r.eventName)}</h3><span class="pill ${r.status==='مقبول'?'green':r.status==='مرفوض'?'red':'amber'}">${safe(r.status)}</span></div><p>${safe(r.id)} · ${safe(r.date)} · ${safe(r.city)}</p><p>${r.status==='مقبول'?'تمت الموافقة على الطلب.':r.status==='مرفوض'?'سبب الرفض: '+safe(r.decisionNote||'—'):'بانتظار مراجعة شركة التأمين.'}</p></article>`).join(''):'<div class="empty">لا توجد طلبات تأمين مرسلة حتى الآن.</div>';
-    const pol=$('wfOrgPoliciesList');if(pol){const policies=state.eventPolicies||[];pol.innerHTML=policies.length?policies.slice().reverse().map(p=>`<article class="request-card"><h3>${safe(p.eventName)}</h3><p>رقم الوثيقة: ${safe(p.policyNo||'—')}</p><span class="pill green">وثيقة تجريبية صادرة</span></article>`).join(''):'<div class="empty">لا توجد وثائق صادرة حتى الآن.</div>'}
-    const risk=$('wfOrgRiskList');if(risk)risk.innerHTML=customEvents.length?customEvents.map(e=>`<article class="request-card"><h3>${safe(e.name)}</h3><p>${safe(e.city)} · ${safe(e.date)}</p><p>السعة: ${Number(e.capacity).toLocaleString('ar-SA')} · حالة النشر: ${e.published?'منشورة':'مسودة'}</p><p>حالة تأمين الفعالية: ${safe(eventStatusLabel(e))}</p></article>`).join(''):'<div class="empty">أضيفي فعالية لعرض مؤشرات المتابعة.</div>';
-  }
-  function renderInsurerServices(){
-    const req=state.eventInsuranceRequests||[];
-    const risk=$('wfInsRiskList');
-    if(risk)risk.innerHTML=req.length?req.map(r=>`<article class="request-card"><h3>${safe(r.eventName)}</h3><p>مؤشر المخاطر التوضيحي: <b>${r.risk}/100</b> · الجاهزية: ${safe(r.safety)}</p><p>الإسعافات: ${r.medical?'متوفرة':'غير مؤكدة'} · الطوارئ: ${r.emergency?'متوفرة':'غير مؤكدة'} · الأمن: ${r.security?'متوفر':'غير مؤكد'}</p><span class="pill amber">${safe(r.status)}</span></article>`).join(''):'<div class="empty">لا توجد طلبات لعرض تقييم مخاطرها.</div>';
-    const cov=$('wfInsCoverageList');
-    if(cov){
-      const count=req.length, pending=req.filter(r=>!['مقبول','مرفوض'].includes(r.status)).length, approved=req.filter(r=>r.status==='مقبول').length;
-      cov.innerHTML=`<section class="ins-table-page">
-        <div class="ins-kpi-row">
-          <article class="ins-kpi"><span class="ins-kpi-icon purple" data-hima-icon="fileText"></span><small>طلبات التسعير</small><b>${count}</b><em>إجمالي الطلبات الواردة</em></article>
-          <article class="ins-kpi"><span class="ins-kpi-icon amber" data-hima-icon="clock"></span><small>بانتظار القرار</small><b>${pending}</b><em>تحتاج إلى مراجعة</em></article>
-          <article class="ins-kpi"><span class="ins-kpi-icon green" data-hima-icon="send"></span><small>عروض مرسلة / مقبولة</small><b>${approved}</b><em>تمت الموافقة عليها</em></article>
-        </div>
-        <section class="ins-data-card"><header class="ins-data-head"><div><span class="ins-section-kicker">UNDERWRITING & PRICING</span><h3>طلبات التغطية والتسعير</h3><p>راجعي التغطيات المطلوبة والقسط المقترح وحالة كل طلب.</p></div><div class="ins-table-tools"><label class="ins-search"><span data-hima-icon="search"></span><input id="insCoverageSearch" type="search" placeholder="البحث باسم الفعالية أو رقم الطلب..."></label><select id="insCoverageFilter" aria-label="تصفية الحالة"><option value="all">كل الحالات</option><option value="قيد المراجعة">قيد المراجعة</option><option value="مقبول">مقبولة</option><option value="مرفوض">مرفوضة</option></select></div></header>
-          <div class="ins-table-wrap"><table class="ins-coverage-table"><thead><tr><th>رقم الطلب</th><th>اسم الفعالية</th><th>التغطية المطلوبة</th><th>القسط المقترح</th><th>حالة الطلب</th><th>الإجراء</th></tr></thead><tbody id="insCoverageRows">${req.length?req.slice().reverse().map(r=>`<tr data-status="${safe(r.status)}" data-search="${safe((r.id||'')+' '+(r.eventName||''))}"><td><b class="ins-request-id">${safe(r.id||'—')}</b></td><td><strong>${safe(r.eventName)}</strong><small>${safe(r.city||r.region||'')}</small></td><td>${(r.coverages||[]).map(safe).join('، ')||'حسب الطلب'}</td><td><b class="ins-premium">${r.premium!==undefined&&r.premium!==null?Number(r.premium).toLocaleString('ar-SA')+' ر.س':'لم يحدد'}</b></td><td><span class="ins-status ${r.status==='مقبول'?'is-green':r.status==='مرفوض'?'is-red':'is-amber'}">${safe(r.status||'قيد المراجعة')}</span></td><td><button class="ins-row-action" type="button" onclick="showPage('insurerRequests')">مراجعة الطلب <span>←</span></button></td></tr>`).join(''):'<tr><td colspan="6"><div class="empty">لا توجد طلبات تغطية واردة حتى الآن.</div></td></tr>'}</tbody></table></div>
-          <footer class="ins-table-foot"><span>يعرض ${count} طلبات تأمين</span><small>يمكنك فتح صفحة طلبات التأمين لاتخاذ القرار وإصدار العرض.</small></footer>
-        </section></section>`;
-      const search=$('insCoverageSearch'),filter=$('insCoverageFilter');
-      const apply=()=>{const q=(search?.value||'').trim().toLowerCase(),f=filter?.value||'all';cov.querySelectorAll('#insCoverageRows tr[data-status]').forEach(row=>{row.hidden=!(row.dataset.search.toLowerCase().includes(q)&&(f==='all'||row.dataset.status===f));});};
-      search?.addEventListener('input',apply);filter?.addEventListener('change',apply);
-    }
-    const stats=$('wfInsReports');
-    if(stats){
-      const total=req.length, approved=req.filter(r=>r.status==='مقبول').length, rejected=req.filter(r=>r.status==='مرفوض').length, pending=req.filter(r=>!['مقبول','مرفوض'].includes(r.status)).length;
-      const max=Math.max(1,approved,rejected,pending);
-      stats.innerHTML=`<section class="ins-report-page"><div class="ins-kpi-row ins-report-kpis">
-        <article class="ins-kpi"><span class="ins-kpi-icon purple" data-hima-icon="layers"></span><small>إجمالي الطلبات</small><b>${total}</b><em>طلبات تأمين الفعاليات</em></article>
-        <article class="ins-kpi"><span class="ins-kpi-icon green" data-hima-icon="checkCircle"></span><small>مقبولة</small><b>${approved}</b><em>طلبات تمت الموافقة عليها</em></article>
-        <article class="ins-kpi"><span class="ins-kpi-icon red" data-hima-icon="xCircle"></span><small>مرفوضة</small><b>${rejected}</b><em>طلبات لم تتم الموافقة عليها</em></article>
-        <article class="ins-kpi"><span class="ins-kpi-icon amber" data-hima-icon="hourglass"></span><small>قيد المراجعة</small><b>${pending}</b><em>طلبات بانتظار القرار</em></article>
-      </div><div class="ins-report-grid">
-        <article class="ins-data-card ins-chart-card"><header><div><span class="ins-section-kicker">REQUEST OVERVIEW</span><h3>توزيع حالة الطلبات</h3></div></header><div class="ins-donut-area"><div class="ins-donut" style="--approved:${total?approved/total*100:0}%;--rejected:${total?(approved+rejected)/total*100:0}%"><div><b>${total}</b><small>طلبات</small></div></div><div class="ins-legend"><span><i class="dot green"></i> مقبولة <b>${approved}</b></span><span><i class="dot red"></i> مرفوضة <b>${rejected}</b></span><span><i class="dot amber"></i> قيد المراجعة <b>${pending}</b></span></div></div></article>
-        <article class="ins-data-card ins-chart-card"><header><div><span class="ins-section-kicker">PORTFOLIO SNAPSHOT</span><h3>ملخص الوثائق والمطالبات</h3></div></header><div class="ins-summary-list"><div><span class="ins-summary-icon" data-hima-icon="fileCheck"></span><span>وثائق تأمين الفعاليات</span><b>${(state.eventPolicies||[]).length}</b></div><div><span class="ins-summary-icon" data-hima-icon="users"></span><span>مطالبات تأمين التذاكر</span><b>${(state.claims||[]).length}</b></div><div><span class="ins-summary-icon" data-hima-icon="calendar"></span><span>الفعاليات المنشورة</span><b>${customEvents.filter(e=>e.published).length}</b></div></div></article>
-        <article class="ins-data-card ins-activity-card"><header><div><span class="ins-section-kicker">LATEST ACTIVITY</span><h3>أحدث الطلبات</h3></div><button type="button" class="ins-link-btn" onclick="showPage('insurerRequests')">عرض الطلبات ←</button></header>${req.length?`<div class="ins-activity-list">${req.slice().reverse().slice(0,4).map(r=>`<div><span class="ins-activity-mark"></span><span><b>${safe(r.eventName)}</b><small>${safe(r.id||'')} · ${safe(r.status||'قيد المراجعة')}</small></span><time>${safe(r.date||'')}</time></div>`).join('')}</div>`:'<div class="empty">لا توجد أنشطة مسجلة حتى الآن.</div>'}</article>
-      </div><p class="ins-report-note">هذه الإحصائيات مرتبطة بالبيانات المسجلة في النموذج التجريبي، وتتحدث عند تحديث الطلبات والوثائق والمطالبات.</p></section>`;
-    }
-    const det=$('wfInsReportDetails');if(det)det.innerHTML='';
-  }
+/* ---------- ALL EVENTS ---------- */
+H.registerPage('organizerEvents',{portal:'organizer',
+ build(){return ui.head('organizer',T('جميع الفعاليات','All events'),T('فعالياتك المسجلة وحالة التأمين لكل منها. يمكنك التعديل أو طلب التأمين أو فتح ملف المخاطر.','Your registered events and their insurance status. Edit, request insurance or open the risk file.'))+`<div class="hx-toolbar"><button class="btn" onclick="HIMA.sel.editEvent=null;showPage('organizerCreate')" type="button">＋ ${T('إضافة فعالية','Add event')}</button></div><div id="evGrid" class="hx-event-grid"></div>`},
+ refresh(){
+  const ev=myEvents().sort((a,b)=>b.start.localeCompare(a.start));
+  $('evGrid').innerHTML=ev.length?ev.map(e=>{const c=eventInsCode(e),canReq=!OPEN_REQ.includes(c)&&H.eventStatus(e)!=='ended';return `<article class="hx-event-card"><div class="hx-event-photo"><img src="${photo(e.type)}" alt="" loading="lazy"><span class="hx-event-type">${esc(LBL.type(e.type))}</span></div><div class="hx-event-body"><h4>${esc(evName(e))}</h4><p class="muted">${esc(LBL.city(e.city))} · ${esc(dateRange(e))}</p><p class="muted">${T('الميزانية','Budget')}: ${fmtM(e.budget)} · ${T('التعرض','Exposure')}: ${fmtM(e.exposure)}</p><div class="hx-badges">${pill(c)} ${pill(H.eventStatus(e))}</div><div class="hx-actions"><button class="btn secondary" onclick="openRiskFile('${e.id}')" type="button">${T('ملف المخاطر','Risk file')}</button><button class="btn secondary" onclick="HIMA.sel.editEvent='${e.id}';showPage('organizerCreate')" type="button">${T('تعديل','Edit')}</button>${canReq?`<button class="btn" onclick="hgo('organizerInsuranceRequest',{requestEvent:'${e.id}'})" type="button">${T('طلب تأمين','Request insurance')}</button>`:''}<button class="btn ghost" onclick="deleteEvent('${e.id}')" type="button">${T('حذف','Delete')}</button></div></div></article>`}).join(''):ui.empty(T('لا توجد فعاليات. ابدأ بإضافة فعاليتك الأولى.','No events yet. Start by adding your first event.'));
+ }});
+window.deleteEvent=function(id){
+  const e=H.byId('events',id);if(!e)return;
+  const linked=db().requests.some(r=>r.eventId===id)||db().policies.some(p=>p.eventId===id);
+  if(!confirm(linked?T('الفعالية مرتبطة بطلبات أو وثائق، وسيتم أرشفتها للحفاظ على السجل. متابعة؟','This event is linked to requests or policies and will be archived to keep the record. Continue?'):T('هل تريد حذف الفعالية؟','Delete this event?')))return;
+  if(linked)e.status='archived';else db().events=db().events.filter(x=>x.id!==id);
+  H.save();H.refresh('organizerEvents');H.toast(linked?T('تمت أرشفة الفعالية.','Event archived.'):T('تم حذف الفعالية.','Event deleted.'));
+};
 
-  window.himaViewEvent=function(id){
-    const e=[...HIMA_EVENTS,...customEvents].find(x=>String(x.id)===String(id));if(!e)return;
-    document.getElementById('himaEventDetailDialog')?.remove();
-    const req=(state.eventInsuranceRequests||[]).filter(r=>String(r.eventId||'')===String(id)).slice(-1)[0];
-    const dlg=document.createElement('div');dlg.id='himaEventDetailDialog';dlg.className='hima-event-dialog-backdrop';
-    dlg.innerHTML=`<section class="hima-event-dialog" role="dialog" aria-modal="true" aria-labelledby="himaEventDialogTitle"><button class="hima-event-dialog-close" type="button" aria-label="إغلاق">×</button><span class="pill">تفاصيل الفعالية</span><h3 id="himaEventDialogTitle">${safe(e.name)}</h3><div class="hima-event-dialog-grid"><div><small>المدينة</small><b>${safe(e.city||'—')}</b></div><div><small>التاريخ</small><b>${safe(e.date||'—')}</b></div><div><small>حالة النشر</small><b>${e.published?'منشورة':'مسودة غير منشورة'}</b></div><div><small>حالة تأمين الفعالية</small><b>${safe(eventStatusLabel(e))}</b></div>${req?`<div><small>رقم طلب التأمين</small><b>${safe(req.id)}</b></div><div><small>قسط تأمين الفعالية</small><b>${req.premium!==undefined&&req.premium!==null?Number(req.premium).toLocaleString('ar-SA')+' ر.س':'لم يحدد بعد'}</b></div>`:''}</div><p class="muted">${safe(e.description||'لا يوجد وصف إضافي.')}</p><div class="hima-event-dialog-actions">${!e.seeded?`<button class="btn secondary" type="button" id="himaEventDialogEdit">تعديل الفعالية</button>`:''}<button class="btn" type="button" id="himaEventDialogInsurance">طلب تأمين الفعالية</button></div></section>`;
-    document.body.appendChild(dlg);const close=()=>dlg.remove();dlg.querySelector('.hima-event-dialog-close').onclick=close;dlg.addEventListener('click',ev=>{if(ev.target===dlg)close()});dlg.querySelector('#himaEventDialogEdit')?.addEventListener('click',()=>{close();window.himaEditEvent(id)});dlg.querySelector('#himaEventDialogInsurance')?.addEventListener('click',()=>{close();window.himaRequestInsurance(id)});
-  };
-  function updateTicketSalesSummary(){const n=Math.max(0,Number(document.getElementById('ticketsSold')?.value||0)),p=Math.max(0,Number(document.getElementById('ticketUnitPrice')?.value||0));const a=document.getElementById('attendance');if(a)a.value=n;const total=document.getElementById('ticketSalesTotal');if(total)total.value=(n*p).toLocaleString('ar-SA',{maximumFractionDigits:2})+' ر.س';const label=document.getElementById('attendanceAuto');if(label)label.textContent=n.toLocaleString('ar-SA')+' شخص';const cap=Number(document.getElementById('capacity')?.value||0);const sold=document.getElementById('ticketsSold');if(sold)sold.setCustomValidity(n>cap?'عدد التذاكر المباعة يتجاوز سعة الموقع':'');}
-  document.addEventListener('input',ev=>{if(['ticketsSold','ticketUnitPrice','capacity'].includes(ev.target?.id))updateTicketSalesSummary()});
-  document.addEventListener('change',ev=>{if(['ticketsSold','ticketUnitPrice','capacity'].includes(ev.target?.id))updateTicketSalesSummary()});
-  function renderAll(){renderOrganizerEventsList();renderRequestLists();renderInsurerServices();const evsel=$('wfInsuranceEventSelect');if(evsel){const old=evsel.value;evsel.innerHTML='<option value="">اختاري فعالية مسجلة</option>'+[...HIMA_EVENTS.filter(e=>!e.organizerCreated),...customEvents].map(e=>`<option value="${safe(e.id)}">${safe(e.name)} — ${safe(e.city)}</option>`).join('');if(customEvents.some(e=>e.id===old))evsel.value=old}
-    const published=customEvents.filter(e=>e.published&&!e.archived);const ids=new Set(published.map(e=>e.id));
-    HIMA_EVENTS.splice(0,HIMA_EVENTS.length,...HIMA_EVENTS.filter(e=>!e.organizerCreated),...published);
-    if(typeof renderCategoryCards==='function')renderCategoryCards();if(typeof renderEventCatalog==='function')renderEventCatalog();
-    const allOrgEvents=[...HIMA_EVENTS.filter(e=>!e.organizerCreated).map(e=>({...e,seeded:true,published:true,insuranceStatus:load('seededInsuranceStatuses',{})[e.id]||'لم يُطلب تأمين الفعالية'})),...customEvents];
-    const recent=$('wfOrgRecentEvents');if(recent){const items=allOrgEvents.slice().reverse().slice(0,5);recent.innerHTML=items.length?`<table class="org-events-table"><thead><tr><th>الفعالية</th><th>التاريخ</th><th>حالة التأمين</th><th>الحالة</th></tr></thead><tbody>${items.map(e=>`<tr class="org-event-row" data-event-id="${safe(e.id)}" tabindex="0" role="button" aria-label="عرض تفاصيل ${safe(e.name)}"><td><b>${safe(e.name)}</b><small>${safe(e.city||'')}</small></td><td>${safe(e.date||'—')}</td><td><span class="org-status ${getEventInsuranceStatus(e)==='مقبول'?'status-good':getEventInsuranceStatus(e)==='قيد المراجعة'?'status-wait':'status-neutral'}">${safe(eventStatusLabel(e))}</span></td><td><span class="org-status ${e.published?'status-good':'status-neutral'}">${e.published?'منشورة':'مسودة'}</span></td></tr>`).join('')}</tbody></table>`:'<div class="org-table-empty">لا توجد فعاليات بعد. ابدئي بإضافة فعاليتك الأولى.</div>';}
-    recent?.querySelectorAll('.org-event-row').forEach(row=>{const open=()=>window.himaViewEvent?.(row.dataset.eventId);row.addEventListener('click',open);row.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();open()}})});
-    const upcoming=$('wfOrgUpcomingEvents');if(upcoming){const now=new Date();const future=allOrgEvents.filter(e=>e.date&&new Date(e.date+'T23:59:59')>=now).sort((a,b)=>new Date(a.date)-new Date(b.date)).slice(0,3);upcoming.innerHTML=future.length?future.map(e=>`<div class="org-upcoming-item"><span class="org-upcoming-date">${safe(e.date)}</span><div><b>${safe(e.name)}</b><small>${safe(e.city||'')}</small></div></div>`).join(''):'<div class="org-upcoming-empty">لا توجد فعاليات قادمة مسجلة.</div>';}
-    const orgCount=$('wfOrgEvents');if(orgCount)orgCount.textContent=allOrgEvents.length;const pub=$('wfOrgPublished');if(pub)pub.textContent=allOrgEvents.filter(e=>e.published).length;const pendingCount=(state.eventInsuranceRequests||[]).filter(r=>r.status==='قيد المراجعة').length;const pending=$('wfOrgPending');if(pending)pending.textContent=pendingCount;const op=$('wfOrgPolicies');if(op)op.textContent=(state.eventPolicies||[]).length;
-    const insuredCount=allOrgEvents.filter(e=>getEventInsuranceStatus(e)==='مقبول').length,uninsuredCount=allOrgEvents.filter(e=>!['مقبول','قيد المراجعة'].includes(getEventInsuranceStatus(e))).length,insurancePendingCount=allOrgEvents.filter(e=>getEventInsuranceStatus(e)==='قيد المراجعة').length,pct=allOrgEvents.length?Math.round(insuredCount/allOrgEvents.length*100):0;const rate=$('wfOrgPublishRate');if(rate)rate.textContent=pct+'%';const donut=$('wfOrgDonut');if(donut)donut.style.setProperty('--org-pct',pct+'%');const il=$('wfOrgInsuredLegend');if(il)il.textContent=insuredCount;const pnl=$('wfOrgPendingLegend');if(pnl)pnl.textContent=insurancePendingCount;const ul=$('wfOrgUninsuredLegend');if(ul)ul.textContent=uninsuredCount;
-    const ir=$('wfInsRequests');if(ir)ir.textContent=(state.eventInsuranceRequests||[]).length;const ip=$('wfInsPending');if(ip)ip.textContent=(state.eventInsuranceRequests||[]).filter(r=>r.status==='قيد المراجعة').length;const ipo=$('wfInsPolicies');if(ipo)ipo.textContent=(state.eventPolicies||[]).length;const ic=$('wfInsClaims');if(ic)ic.textContent=(state.claims||[]).length;
+/* ---------- ADD / EDIT EVENT ---------- */
+H.registerPage('organizerCreate',{portal:'organizer',
+ build(){
+  const e=H.byId('events',HIMA.sel.editEvent)||{};
+  const region=e.region||'الرياض';
+  return ui.head('organizer',e.id?T('تعديل الفعالية','Edit event'):T('إضافة فعالية جديدة','Add a new event'),T('أدخل بيانات الفعالية مرة واحدة؛ ستُستخدم تلقائيًا في ملف المخاطر وطلب التأمين.','Enter the event data once; it is reused automatically in the risk file and insurance request.'))+`
+  <div class="card"><form id="evForm" novalidate><input type="hidden" id="evEditId" value="${esc(e.id||'')}">
+   <div class="grid">
+    <div class="field span6"><label for="evName">${T('اسم الفعالية','Event name')} *</label><input id="evName" maxlength="100" value="${esc(e.name||'')}" placeholder="${T('مثال: نهائي بطولة كرة القدم','e.g. Championship final')}"></div>
+    <div class="field span6"><label for="evType">${T('نوع الفعالية','Event type')} *</label><select id="evType">${ui.typeOptions(e.type||'sports')}</select></div>
+    <div class="field span6"><label for="evRegion">${T('المنطقة','Region')} *</label><select id="evRegion">${ui.regionOptions(region)}</select></div>
+    <div class="field span6"><label for="evCity">${T('المدينة','City')} *</label><select id="evCity">${ui.cityOptions(region,e.city)}</select></div>
+    <div class="field span6"><label for="evVenue">${T('الموقع / المكان','Venue')} *</label><input id="evVenue" value="${esc(e.venue||'')}" placeholder="${T('اسم الملعب أو المركز','Stadium or venue name')}"></div>
+    <div class="field span6"><label for="evMode">${T('الموقع داخلي أو خارجي','Indoor or outdoor')} *</label><select id="evMode"><option value="indoor" ${e.mode==='indoor'?'selected':''}>${T('داخلي','Indoor')}</option><option value="outdoor" ${e.mode!=='indoor'?'selected':''}>${T('خارجي','Outdoor')}</option></select></div>
+    <div class="field span6"><label for="evStart">${T('تاريخ بداية الفعالية','Start date')} *</label><input id="evStart" type="date" value="${esc(e.start||'')}"></div>
+    <div class="field span6"><label for="evEnd">${T('تاريخ نهاية الفعالية','End date')} *</label><input id="evEnd" type="date" value="${esc(e.end||'')}"></div>
+    <div class="field span6"><label for="evLicense">${T('بيانات الترخيص (رقم الترخيص)','Licence data (licence no.)')}</label><input id="evLicense" value="${esc(e.license||'')}" placeholder="LIC-0000"></div>
+    <div class="field span6"><label for="evSupplier">${T('معرّف المورد الحرج (عند توفره)','Critical supplier ID (if available)')}</label><input id="evSupplier" value="${esc(e.supplier||'')}" placeholder="SUP-XXXX-00"><small class="muted">${T('يُستخدم في رصد تركز المخاطر بين الفعاليات التي تتشارك المورد نفسه.','Used to detect risk concentration between events sharing the same supplier.')}</small></div>
+    <div class="field span4"><label for="evBudget">${T('الميزانية (ريال)','Budget (SAR)')} *</label><input id="evBudget" type="number" min="0" step="1000" value="${e.budget??''}"></div>
+    <div class="field span4"><label for="evExposure">${T('قيمة التعرض المالي (ريال)','Financial exposure (SAR)')} *</label><input id="evExposure" type="number" min="0" step="1000" value="${e.exposure??''}"></div>
+    <div class="field span4"><label for="evLimit">${T('حدود التغطية المطلوبة (ريال)','Requested coverage limit (SAR)')} *</label><input id="evLimit" type="number" min="0" step="1000" value="${e.limit??''}"></div>
+    <div class="field span6"><label for="evAttendance">${T('عدد الحضور المتوقع (اختياري)','Expected attendance (optional)')}</label><input id="evAttendance" type="number" min="0" value="${e.attendance||''}"><small class="muted">${T('اختياري عند تقييم الخطر؛ يضيف دقة للمؤشر إن توفر.','Optional for risk assessment; adds precision to the indicator when available.')}</small></div>
+    <div class="field span3"><label for="evCrowd">${T('مستوى الازدحام المتوقع','Expected crowding')}</label><select id="evCrowd"><option value="1" ${e.crowd==1?'selected':''}>${T('منخفض','Low')}</option><option value="2" ${(e.crowd==2||!e.crowd)?'selected':''}>${T('متوسط','Medium')}</option><option value="3" ${e.crowd==3?'selected':''}>${T('مرتفع','High')}</option></select></div>
+    <div class="field span3"><label for="evSafety">${T('جاهزية السلامة','Safety readiness')}</label><select id="evSafety"><option value="3" ${e.safety==3?'selected':''}>${T('مكتملة','Complete')}</option><option value="2" ${(e.safety==2||!e.safety)?'selected':''}>${T('جزئية','Partial')}</option><option value="1" ${e.safety==1?'selected':''}>${T('تحتاج تحسين','Needs improvement')}</option></select></div>
+   </div>
+   <div class="check-grid hx-checks"><label><input id="evMedical" type="checkbox" ${e.medical?'checked':''}> ${T('توفر فريق إسعافي','Medical team available')}</label><label><input id="evEmergency" type="checkbox" ${e.emergency?'checked':''}> ${T('خطة ومخارج طوارئ','Emergency plan & exits')}</label><label><input id="evSecurity" type="checkbox" ${e.security?'checked':''}> ${T('خطة أمن وتنظيم حشود','Security & crowd plan')}</label></div>
+   <div class="field"><label for="evDesc">${T('وصف الفعالية ومعلومات إضافية','Description & extra information')}</label><textarea id="evDesc" rows="3">${esc(e.description||'')}</textarea></div>
+   <div class="notice" id="evRisk">${T('اضغط «تحليل المخاطر» لمعاينة المؤشر الاسترشادي قبل الحفظ.','Press “Analyse risk” to preview the indicative score before saving.')}</div>
+   <div id="evMsg" class="notice warn hide" role="alert"></div>
+   <div class="hx-actions"><button class="btn secondary" type="button" onclick="previewEventRisk()">${T('تحليل المخاطر ومؤشرات السلامة','Analyse risk & safety indicators')}</button><button class="btn" type="button" onclick="saveEvent(false)">${T('حفظ الفعالية','Save event')}</button><button class="btn" type="button" onclick="saveEvent(true)">${T('حفظ وطلب التأمين','Save & request insurance')}</button><button class="btn ghost" type="button" onclick="goBack('organizerEvents')">${T('إلغاء','Cancel')}</button></div>
+  </form></div>`},
+ afterBuild(el){
+  $('evRegion').addEventListener('change',()=>{$('evCity').innerHTML=ui.cityOptions($('evRegion').value)});
+ },
+ refresh(){
+  const want=HIMA.sel.editEvent||'';
+  if(($('evEditId')?.value||'')!==want){HIMA.mount('organizerCreate','fresh')}
+ }});
+function readEventForm(){
+  const g=id=>$(id).value.trim(),n=id=>Number($(id).value)||0;
+  return {name:g('evName'),type:$('evType').value,region:$('evRegion').value,city:$('evCity').value,venue:g('evVenue'),mode:$('evMode').value,start:$('evStart').value,end:$('evEnd').value,license:g('evLicense'),supplier:g('evSupplier'),budget:n('evBudget'),exposure:n('evExposure'),limit:n('evLimit'),attendance:n('evAttendance')||null,crowd:+$('evCrowd').value,safety:+$('evSafety').value,medical:$('evMedical').checked,emergency:$('evEmergency').checked,security:$('evSecurity').checked,description:g('evDesc')};
+}
+window.previewEventRisk=function(){
+  const f=readEventForm(),r=calc.riskScore(f);
+  $('evRisk').className='notice '+(r.level==='high'?'warn':'');
+  $('evRisk').innerHTML=`<b>${T('المؤشر الاسترشادي','Indicative score')}: ${r.score}/100 — ${esc(calc.levelLabel(r.level))}</b><br>${r.factors.map(x=>esc(x.label)+' (+'+x.pts+')').join('، ')}<br><small>${T('مؤشر توضيحي لا يُستخدم للتسعير أو قرارات السلامة الفعلية.','Illustrative; not for pricing or real safety decisions.')}</small>`;
+};
+window.saveEvent=function(thenRequest){
+  const f=readEventForm(),msg=$('evMsg');const err=[];
+  if(!f.name)err.push(T('اسم الفعالية','event name'));if(!f.venue)err.push(T('الموقع','venue'));if(!f.start)err.push(T('تاريخ البداية','start date'));if(!f.end)err.push(T('تاريخ النهاية','end date'));
+  if(f.start&&f.end&&f.end<f.start){msg.className='notice warn';msg.textContent=T('تاريخ النهاية يجب ألا يسبق تاريخ البداية.','End date must not be before the start date.');return}
+  if(!(f.budget>0))err.push(T('الميزانية','budget'));if(!(f.limit>0))err.push(T('حدود التغطية المطلوبة','requested coverage limit'));
+  if(f.exposure<0||f.exposure>f.budget*10&&f.budget>0)err.push(T('قيمة التعرض المالي','financial exposure'));
+  if(err.length){msg.className='notice warn';msg.textContent=T('يرجى استكمال/تصحيح: ','Please complete/correct: ')+err.join('، ');return}
+  msg.className='notice warn hide';
+  const tags=[];if(f.mode==='outdoor')tags.push('weather');else tags.push('infrastructure');if(f.crowd>=3||(f.attendance||0)>=20000)tags.push('crowd');if(f.type==='gaming')tags.push('cyber');
+  const infra='INF-U-'+slug(f.city+'|'+f.venue);
+  const id=$('evEditId').value;let e=id?H.byId('events',id):null;
+  if(e)Object.assign(e,f,{tags,infra,nameEn:e.nameEn&&e.name===f.name?e.nameEn:undefined});
+  else{e=Object.assign({id:H.nextId('events','EV-M',2,''),owner:'me',orgName:D.MY_ORG,status:'active',createdAt:H.today(),tags,infra},f);db().events.push(e)}
+  H.save();HIMA.sel.editEvent=null;
+  H.toast(T('تم حفظ الفعالية.','Event saved.'),'good');
+  HIMA.mount('organizerCreate','fresh');
+  if(thenRequest)hgo('organizerInsuranceRequest',{requestEvent:e.id});else showPage('organizerEvents');
+};
+
+/* ---------- REQUEST INSURANCE ---------- */
+H.registerPage('organizerInsuranceRequest',{portal:'organizer',
+ build(){return ui.head('organizer',T('طلب تأمين فعالية','Request event insurance'),T('اختر فعاليتك؛ تُجلب بياناتها تلقائيًا من الفعالية المسجلة دون إعادة إدخال. الموافقة والتسعير وإصدار الوثيقة من اختصاص شركة التأمين.','Pick your event; its data is pulled from the registered event with no re-entry. Acceptance, pricing and issuance are the insurer’s decision.'))+`
+ <div class="grid"><div class="card span7"><div class="field"><label for="rqEvent">${T('الفعالية','Event')} *</label><select id="rqEvent"></select></div>
+  <div id="rqSummary" class="hx-summary"></div>
+  <h3 class="subheading">${T('التغطيات المطلوبة','Requested covers')} *</h3>
+  <p class="muted">${T('اختر أنواع الحماية التي ترغب أن تدرسها شركة التأمين.','Choose the protections you want the insurer to consider.')}</p>
+  <div id="rqCovers"></div>
+  <div class="field"><label for="rqLimit">${T('حدود التغطية المطلوبة (ريال)','Requested coverage limit (SAR)')} *</label><input id="rqLimit" type="number" min="0" step="1000"></div>
+  <div class="field"><label for="rqNotes">${T('ملاحظات لشركة التأمين','Notes for the insurer')}</label><textarea id="rqNotes" rows="2"></textarea></div>
+  <div id="rqMsg" class="notice warn hide" role="alert"></div>
+  <div class="hx-actions"><button class="btn" type="button" onclick="submitRequest()">${T('إرسال طلب التأمين إلى شركة التأمين','Send insurance request to the insurer')}</button><button class="btn ghost" type="button" onclick="goBack('organizer')">${T('رجوع','Back')}</button></div></div>
+  <div class="card span5"><h3>${T('رحلة الطلب','Request journey')}</h3><ol class="workflow-list"><li>${T('تسجيل بيانات الفعالية','Register event data')}</li><li>${T('إرسال الطلب مع التغطيات','Send request with covers')}</li><li>${T('إعداد شركة التأمين للعروض','Insurer prepares offers')}</li><li>${T('مقارنتك للعروض وقبول أحدها','You compare and accept one')}</li><li>${T('إصدار الوثيقة من شركة التأمين','Insurer issues the policy')}</li></ol>${ui.note(T('لا تصدر المنصة قرار قبول أو رفض آليًا.','The platform never issues an automatic accept/decline decision.'))}</div></div>`},
+ afterBuild(){$('rqEvent').addEventListener('change',()=>fillRequestForm());},
+ refresh(){
+  const ev=myEvents().filter(e=>H.eventStatus(e)!=='ended'||HIMA.sel.requestEvent===e.id);
+  const want=HIMA.sel.requestEvent||$('rqEvent').value;
+  $('rqEvent').innerHTML=`<option value="">${T('اختر فعالية مسجلة','Select a registered event')}</option>`+ev.map(e=>`<option value="${e.id}">${esc(evName(e))} — ${esc(LBL.city(e.city))}</option>`).join('');
+  if(want&&ev.some(e=>e.id===want))$('rqEvent').value=want;
+  fillRequestForm(true);
+ }});
+function fillRequestForm(keepSel){
+  const e=H.byId('events',$('rqEvent').value),ren=HIMA.sel.renewOf?H.byId('policies',HIMA.sel.renewOf):null;
+  $('rqMsg').className='notice warn hide';
+  if(!e){$('rqSummary').innerHTML=`<p class="muted">${T('اختر فعالية لعرض بياناتها.','Select an event to see its data.')}</p>`;$('rqCovers').innerHTML=ui.coverPicker('rqCov',['civil_liability']);$('rqLimit').value='';return}
+  const r=calc.riskScore(e);
+  $('rqSummary').innerHTML=`<div class="hx-mini-card"><b>${esc(evName(e))}</b><span>${esc(LBL.type(e.type))} · ${esc(LBL.city(e.city))} · ${esc(dateRange(e))}</span><span>${T('الميزانية','Budget')}: ${fmtM(e.budget)} · ${T('التعرض','Exposure')}: ${fmtM(e.exposure)} · ${esc(e.mode==='indoor'?T('داخلي','Indoor'):T('خارجي','Outdoor'))}</span><span class="pill ${calc.levelClass(r.level)}">${T('مؤشر المخاطر','Risk')}: ${r.score}/100</span> <button type="button" class="btn secondary" onclick="openRiskFile('${e.id}')">${T('عرض ملف المخاطر','View risk file')}</button></div>`+(ren?`<div class="notice good">${T('تجديد الوثيقة','Renewal of policy')} ${esc(ren.id)}</div>`:'');
+  const last=db().requests.filter(x=>x.eventId===e.id).slice(-1)[0];
+  const sel=ren?ren.coverages:(last?last.coverages:['civil_liability']);
+  $('rqCovers').innerHTML=ui.coverPicker('rqCov',sel);
+  $('rqLimit').value=ren?ren.limit:(e.limit||'');
+}
+window.submitRequest=function(){
+  const e=H.byId('events',$('rqEvent').value),msg=$('rqMsg'),covers=ui.readChecks($('rqCovers'),'rqCov'),limit=Number($('rqLimit').value)||0;
+  const warn=t=>{msg.className='notice warn';msg.textContent=t};
+  if(!e)return warn(T('اختر الفعالية أولًا.','Select an event first.'));
+  if(db().requests.some(r=>r.eventId===e.id&&OPEN_REQ.includes(r.status)))return warn(T('يوجد طلب قائم لهذه الفعالية. تابعه من «متابعة الطلبات والعروض».','An open request already exists for this event. Track it under “Requests & offers”.'));
+  if(!covers.length)return warn(T('اختر تغطية واحدة على الأقل.','Select at least one cover.'));
+  if(!(limit>0))return warn(T('أدخل حدود التغطية المطلوبة (أكبر من صفر).','Enter a requested coverage limit greater than zero.'));
+  const r={id:H.nextId('requests','REQ'),eventId:e.id,owner:'me',coverages:covers,limit,notes:$('rqNotes').value.trim(),status:'pending',submittedAt:H.today(),history:[[H.today(),'submitted']]};
+  if(HIMA.sel.renewOf)r.renewalOf=HIMA.sel.renewOf;
+  e.limit=limit;db().requests.push(r);H.save();HIMA.sel.renewOf=null;HIMA.sel.requestEvent=null;
+  H.toast(T('تم إرسال الطلب إلى شركة التأمين.','Request sent to the insurer.'),'good');
+  hgo('organizerRequests',{requestId:r.id});
+};
+
+/* ---------- OFFERS COMPARISON (shared) ---------- */
+H.offersTable=function(req,role){
+  const offers=db().offers.filter(o=>o.requestId===req.id&&(role==='insurer'||o.status!=='draft'));
+  if(!offers.length)return `<p class="muted">${role==='insurer'?T('لم تُعدّ عروضًا بعد.','No offers prepared yet.'):T('لم تصل عروض بعد.','No offers received yet.')}</p>`;
+  const live=offers.filter(o=>o.status!=='declined');const minP=Math.min(...live.map(o=>o.premium)),maxL=Math.max(...live.map(o=>o.limit));
+  const canAct=role==='organizer'&&req.status==='offers_sent';
+  const cols=offers.map(o=>{const tags=[];if(live.includes(o)&&o.premium===minP)tags.push(`<span class="pill green">${T('الأقل قسطًا','Lowest premium')}</span>`);if(live.includes(o)&&o.limit===maxL)tags.push(`<span class="pill blue">${T('الأعلى حدًا','Highest limit')}</span>`);
+    return {o,head:`<b>${esc(o.label)}</b><br><small>${esc(o.insurer)}</small><div>${tags.join(' ')}</div>`}});
+  const R=(label,fn)=>`<tr><th scope="row">${label}</th>${cols.map(c=>`<td>${fn(c.o)}</td>`).join('')}</tr>`;
+  return `<div class="tablewrap"><table class="hx-compare"><thead><tr><th>${T('بند المقارنة','Comparison item')}</th>${cols.map(c=>`<th>${c.head}</th>`).join('')}</tr></thead><tbody>
+   ${R(T('القسط','Premium'),o=>`<b>${fmtSAR(o.premium)}</b>`)}
+   ${R(T('حد التغطية','Coverage limit'),o=>fmtSAR(o.limit))}
+   ${R(T('معدل القسط إلى الحد','Premium ÷ limit'),o=>fmtPct(o.premium/o.limit*100))}
+   ${R(T('نسبة التحمل','Deductible'),o=>fmtPct(o.deductiblePct))}
+   ${R(T('التغطيات','Covers'),o=>ui.cover(o.coverages))}
+   ${R(T('الاستثناءات','Exclusions'),o=>(o.exclusions||[]).length?`<ul class="hx-ul">${o.exclusions.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'—')}
+   ${R(T('صلاحية العرض حتى','Valid until'),o=>esc(o.validUntil||'—'))}
+   ${R(T('الحالة','Status'),o=>pill(o.status))}
+   ${canAct?R(T('القرار','Decision'),o=>o.status==='sent'?`<button class="btn" type="button" onclick="decideOffer('${o.id}',true)">${T('قبول العرض','Accept offer')}</button> <button class="btn ghost" type="button" onclick="decideOffer('${o.id}',false)">${T('رفض','Decline')}</button>`:'—'):''}
+  </tbody></table></div>`;
+};
+window.decideOffer=function(id,accept){
+  const o=H.byId('offers',id),r=o&&H.byId('requests',o.requestId);if(!o||!r||r.status!=='offers_sent')return;
+  if(accept){
+    db().offers.filter(x=>x.requestId===r.id).forEach(x=>{if(x.id===id)x.status='accepted';else if(x.status==='sent')x.status='declined'});
+    r.status='offer_accepted';r.acceptedOfferId=id;r.history.push([H.today(),'offer_accepted']);H.toast(T('تم قبول العرض. بانتظار إصدار الوثيقة من شركة التأمين.','Offer accepted. Awaiting policy issuance by the insurer.'),'good');
+  }else{
+    o.status='declined';
+    if(!db().offers.some(x=>x.requestId===r.id&&x.status==='sent')){r.status='offers_declined';r.history.push([H.today(),'offers_declined'])}
+    H.toast(T('تم رفض العرض.','Offer declined.'));
   }
-  // Extend event cards with a clear event-insurance status, without presenting it as ticket insurance.
-  const originalEventCard=window.eventCard;
-  window.eventCard=function(e){const base=originalEventCard?originalEventCard(e):'';if(!e.organizerCreated)return base;return base.replace('<div class="event-card-foot">',`<div class="event-insurance-state">${safe(eventStatusLabel(e))}</div><div class="event-card-foot">`)};
-  // Rebind catalogue rendering so newly published organizer events are visible in event management.
-  const originalRenderCatalog=window.renderEventCatalog;
-  window.renderEventCatalog=function(){if(originalRenderCatalog)originalRenderCatalog();};
-  // Add selected event relation to underwriting requests and sync decisions back to the public event card.
-  window.submitOrganizerRequest=function(){
-    const name=$('orgEventName')?.value.trim(),region=$('organizerRegion')?.value,city=$('organizerCity')?.value,capacity=+$('capacity')?.value,attendance=+$('attendance')?.value,coverages=[...document.querySelectorAll('input[name="orgCoverage"]:checked')].map(x=>x.value),msg=$('orgSubmitMsg');
-    if(!name||!region||!city||!$('orgEventDate')?.value||!capacity||attendance<0||attendance>capacity||!coverages.length){msg.className='notice warn';msg.textContent='تأكدي من اسم الفعالية والتاريخ والسعة والحضور واختيار تغطية واحدة على الأقل.';return}
-    if(typeof calculateRisk==='function')calculateRisk();
-    const selectedId=$('wfInsuranceEventSelect')?.value||'';const linked=customEvents.find(e=>e.id===selectedId);
-    const req={id:'EVT-INS-'+String((state.eventInsuranceRequests||[]).length+1).padStart(4,'0'),eventId:selectedId||null,eventName:name,type:$('organizerType').selectedOptions[0].text,category:$('organizerType').value,region,city,date:$('orgEventDate').value,capacity,attendance,crowd:$('crowd').selectedOptions[0].text,safety:$('safety').selectedOptions[0].text,medical:$('orgMedical').checked,emergency:$('orgEmergency').checked,security:$('orgSecurity').checked,risk:state.risk||0,description:$('orgEventDescription').value.trim(),coverages,notes:$('orgNotes').value.trim(),status:'قيد المراجعة',submittedAt:new Date().toLocaleString('ar-SA')};
-    state.eventInsuranceRequests.push(req);if(linked){linked.insuranceStatus='قيد المراجعة';save('organizerEvents',customEvents)}
-    save('eventInsuranceRequests',state.eventInsuranceRequests);msg.className='notice success';msg.textContent='تم إرسال طلب تأمين الفعالية إلى شركة التأمين. سيبقى نشر الفعالية مستقلًا عن قرار التأمين.';renderAll();if(typeof renderEventUnderwriting==='function')renderEventUnderwriting();
-  };
-  const oldDecision=window.decideEventInsurance;
-  window.decideEventInsurance=function(id,status){if(oldDecision)oldDecision(id,status);const r=(state.eventInsuranceRequests||[]).find(x=>x.id===id);if(r){const linkedEvent=r.eventId?findEvent(r.eventId):[...HIMA_EVENTS,...customEvents].find(e=>e.name===r.eventName);if(linkedEvent){r.eventId=linkedEvent.id;linkedEvent.insuranceStatus=status;if(customEvents.some(x=>x.id===linkedEvent.id))save('organizerEvents',customEvents);else{const statuses=load('seededInsuranceStatuses',{});statuses[linkedEvent.id]=status;save('seededInsuranceStatuses',statuses)}}}save('eventInsuranceRequests',state.eventInsuranceRequests||[]);save('eventPolicies',state.eventPolicies||[]);renderAll()};
-  // Stable navigation: every secondary page gets a consistent shortcut to its own portal home.
-  function ensurePortalHomeButton(target,id){
-    const home={organizer:'organizer',insurer:'insurer'}[state.portal];
-    if(!home || id===home || target.querySelector('[data-hima-home-return]')) return;
-    const existing=target.querySelector('.page-intro .text-btn');if(existing){existing.dataset.himaHomeReturn='true';return;}
-    const btn=document.createElement('button');btn.type='button';btn.className='text-btn hima-home-return';btn.dataset.himaHomeReturn='true';btn.textContent='← العودة للرئيسية';btn.addEventListener('click',()=>window.showPage(home));
-    let intro=target.querySelector('.page-intro');
-    if(intro) intro.insertBefore(btn,intro.firstChild);
-    else {const wrap=document.createElement('div');wrap.className='page-intro hima-auto-page-intro';wrap.appendChild(btn);target.insertBefore(wrap,target.firstChild);}
+  H.save();H.refresh('organizerRequests');
+};
+H.timeline=r=>`<ol class="hx-timeline">${(r.history||[]).map(h=>`<li><b>${esc(h[0])}</b> ${esc({submitted:T('تم تقديم الطلب','Request submitted'),offers_sent:T('أُرسلت العروض','Offers sent'),offer_accepted:T('قُبل عرض','Offer accepted'),policy_issued:T('صدرت الوثيقة','Policy issued'),rejected:T('رفضت شركة التأمين الطلب','Insurer declined'),offers_declined:T('رُفضت العروض','Offers declined')}[h[1]]||h[1])}</li>`).join('')}</ol>`;
+
+/* ---------- TRACK REQUESTS ---------- */
+H.registerPage('organizerRequests',{portal:'organizer',
+ build(){return ui.head('organizer',T('متابعة الطلبات والعروض','Requests & offers'),T('تابع حالة كل طلب، واستعرض عروض شركة التأمين وقارن الأقساط والحدود والاستثناءات ونسبة التحمل.','Track each request, review the insurer’s offers and compare premiums, limits, exclusions and deductible.'))+`<div id="rqBody"></div>`},
+ refresh(){
+  const body=$('rqBody'),sel=HIMA.sel.requestId&&H.byId('requests',HIMA.sel.requestId);
+  const mine=db().requests.filter(r=>r.owner==='me').slice().reverse();
+  if(sel){
+    const e=H.byId('events',sel.eventId),offers=db().offers.filter(o=>o.requestId===sel.id);
+    const pol=sel.policyId&&H.byId('policies',sel.policyId);
+    body.innerHTML=ui.back(T('كل الطلبات','All requests'),'organizerRequests').replace('goBack(','closeReq(').replace(`'organizerRequests'`,'')+`
+    <div class="card"><div class="row"><h3>${esc(sel.id)} — ${esc(evName(e))}</h3>${pill(sel.status)}</div>${sel.renewalOf?`<span class="pill">${T('تجديد','Renewal')}</span>`:''}
+     <div class="hx-cols"><section>${row(T('الفعالية','Event'),esc(evName(e)))}${row(T('تاريخ الفعالية','Event dates'),esc(dateRange(e)))}${row(T('تاريخ الطلب','Submitted'),esc(sel.submittedAt))}${row(T('الحد المطلوب','Requested limit'),fmtSAR(sel.limit))}${row(T('ملاحظاتك','Your notes'),esc(sel.notes||'—'))}<h4>${T('التغطيات المطلوبة','Requested covers')}</h4>${ui.cover(sel.coverages)}<p><button class="btn secondary" type="button" onclick="openRiskFile('${e.id}')">${T('ملف المخاطر الموحد','Unified risk file')}</button></p></section><section><h4>${T('سجل الطلب','Timeline')}</h4>${H.timeline(sel)}${sel.rejectReason?`<div class="notice warn"><b>${T('سبب الرفض','Reason')}:</b> ${esc(sel.rejectReason)}</div>`:''}${sel.status==='offer_accepted'?ui.note(T('قبلت عرضًا. بانتظار إصدار الوثيقة من شركة التأمين.','You accepted an offer. Awaiting policy issuance by the insurer.'),'good'):''}${pol?`<div class="notice good">${T('الوثيقة','Policy')}: <b>${esc(pol.id)}</b> <button class="btn secondary" type="button" onclick="showPage('organizerPolicies')">${T('عرض الوثائق','View policies')}</button></div>`:''}</section></div></div>
+    <div class="card"><h3>${T('عروض شركة التأمين','Insurer offers')}</h3>${H.offersTable(sel,'organizer')}${ui.note(T('العروض استرشادية ولا تُعد تغطية سارية إلا بإصدار الوثيقة من شركة التأمين. المقارنة هنا بين خيارات العرض المقدمة؛ يمكن توسيعها لعدة شركات عند توفر أكثر من شركة على المنصة.','Offers are indicative and not in force until the insurer issues a policy. The comparison is across the options offered; it extends to several insurers once more than one is on the platform.'))}</div>`;
+  }else{
+    body.innerHTML=mine.length?`<div class="request-list">${mine.map(r=>{const e=H.byId('events',r.eventId);const n=db().offers.filter(o=>o.requestId===r.id&&o.status!=='draft').length;return `<article class="request-card"><div class="request-card-head"><div><h4>${esc(evName(e))}</h4><small>${esc(r.id)} · ${esc(r.submittedAt)}${r.renewalOf?' · '+T('تجديد','Renewal'):''}</small></div>${pill(r.status)}</div><div class="request-details">${T('الحد المطلوب','Requested limit')}: ${fmtSAR(r.limit)} · ${T('العروض','Offers')}: ${n}<br>${ui.cover(r.coverages)}</div><div class="hx-actions"><button class="btn" type="button" onclick="hgo('organizerRequests',{requestId:'${r.id}'})">${T('عرض التفاصيل','View details')}</button></div></article>`}).join('')}</div>`:ui.empty(T('لا توجد طلبات. قدّم طلب تأمين من صفحة «طلب تأمين فعالية».','No requests yet. Submit one from “Request event insurance”.'));
   }
-  // Stable navigation: bypass legacy allow-lists that block newly added pages.
-  window.showPage=function(id){
-    const allowed={organizer:['organizer','organizerEvents','organizerCreate','organizerInsuranceRequest','organizerRequests','organizerRisk','organizerPolicies',],insurer:['insurer','insurerRequests','insurerRisk','insurerCoverage','insurerPolicies','insurerClaims','insurerReports',]};
-    if(state.portal && !allowed[state.portal]?.includes(id)) return false;
-    const target=$(id); if(!target) return false;
-    ensurePortalHomeButton(target,id);
-    document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p===target));
-    document.querySelectorAll('.nav button,.bottom-link').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
-    if(id==='events'&&typeof renderEventCatalog==='function'){renderCategoryCards();renderEventCatalog()}
-    if(id==='wallet'&&typeof renderWallet==='function')renderWallet();
-    if(id==='incident'&&typeof renderIncidents==='function')renderIncidents();
-    if(id==='organizerEvents')renderOrganizerEventsList();
-    if(['organizerRequests','organizerRisk','organizerPolicies'].includes(id))renderRequestLists();
-    if(['insurerRisk','insurerCoverage','insurerReports'].includes(id))renderInsurerServices();
-    if(id==='insurerRequests'&&typeof renderEventUnderwriting==='function')renderEventUnderwriting();
-    if(id==='insurerClaims'&&typeof renderClaims==='function')renderClaims();
-    if(id==='insurerPolicies'&&typeof renderEventPolicies==='function')renderEventPolicies();
-    if(id==='organizer'||id==='insurer')renderAll();
-    window.scrollTo({top:0,behavior:'smooth'}); return true;
-  };
-  window.enterPortal=function(role){
-    if(!['organizer','insurer'].includes(role)) return;
-    state.portal=role;
-    document.body.classList.remove('portal-customer','portal-organizer','portal-insurer');
-    document.body.classList.add('portal-active','portal-'+role);
-    const gateway=$('roleGateway'); if(gateway)gateway.hidden=true;
-    const exit=$('exitPortalBtn'); if(exit)exit.hidden=false;
-    const label=({organizer:'بوابة منظم الفعالية',insurer:'بوابة شركة التأمين'})[role];
-    const chip=$('portalChip'); if(chip){chip.hidden=false;chip.textContent=label}
-    const menu=$('menuTrigger'); if(menu)menu.hidden=false;
-    const subtitle=$('drawerSubtitle'); if(subtitle)subtitle.textContent=label;
-    window.showPage(({organizer:'organizer',insurer:'insurer'})[role]);
-  };
-  // Keep the insurer landing page focused on navigation; request/claim records live on their own pages.
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initStructure);else initStructure();
+ }});
+window.closeReq=function(){HIMA.sel.requestId=null;H.refresh('organizerRequests')};
+
+/* ---------- UNIFIED RISK FILE PAGE ---------- */
+H.registerPage('organizerRisk',{portal:'organizer',
+ build(){return ui.head('organizer',T('ملف المخاطر الموحد','Unified risk file'),T('ملف واحد لكل فعالية يجمع بياناتها والمخاطر والتغطيات والطلبات؛ تعتمد عليه شركة التأمين عند مراجعة الطلب.','One file per event gathering its data, risks, covers and requests; the insurer relies on it when reviewing a request.'))+`<div class="card"><div class="field"><label for="rfEvent">${T('الفعالية','Event')}</label><select id="rfEvent"></select></div></div><div id="rfBody"></div>`},
+ afterBuild(){$('rfEvent').addEventListener('change',()=>{HIMA.sel.riskEvent=$('rfEvent').value;H.refresh('organizerRisk')})},
+ refresh(){
+  const ev=myEvents();if(!HIMA.sel.riskEvent||!ev.some(e=>e.id===HIMA.sel.riskEvent))HIMA.sel.riskEvent=(ev[0]||{}).id;
+  $('rfEvent').innerHTML=ev.map(e=>`<option value="${e.id}" ${e.id===HIMA.sel.riskEvent?'selected':''}>${esc(evName(e))}</option>`).join('');
+  $('rfBody').innerHTML=`<div class="card">${HIMA.sel.riskEvent?H.riskFileHTML(HIMA.sel.riskEvent):ui.empty(T('لا توجد فعاليات.','No events.'))}</div>`;
+ }});
+
+/* ---------- POLICIES (organizer) ---------- */
+H.policyCard=function(p,role){
+  const e=H.byId('events',p.eventId),st=H.policyStatus(p);
+  return `<article class="request-card"><div class="request-card-head"><div><small>${esc(p.id)}</small><h4>${esc(evName(e))}</h4></div>${pill(st)}</div><div class="request-details">${T('الحد','Limit')}: <b>${fmtSAR(p.limit)}</b> · ${T('القسط','Premium')}: <b>${fmtSAR(p.premium)}</b> · ${T('التحمل','Deductible')}: <b>${fmtPct(p.deductiblePct)}</b><br>${T('الفترة','Period')}: ${esc(H.rng(p.start,p.end))} · ${T('الطلب','Request')}: ${esc(p.requestId||'—')} · ${T('العرض المعتمد','Accepted offer')}: ${esc(p.offerId||'—')}<br>${ui.cover(p.coverages)}<br><small class="muted">${T('الاستثناءات','Exclusions')}: ${esc((p.exclusions||[]).join('، ')||'—')}</small></div>${role==='organizer'?`<div class="hx-actions"><button class="btn secondary" type="button" onclick="hgo('organizerClaims',{claimPolicy:'${p.id}',claimEvent:'${p.eventId}'})">${T('تقديم مطالبة','File a claim')}</button><button class="btn" type="button" onclick="renewPolicy('${p.id}')">${T('تجديد الوثيقة','Renew policy')}</button></div>`:''}</article>`;
+};
+H.registerPage('organizerPolicies',{portal:'organizer',
+ build(){return ui.head('organizer',T('الوثائق والتغطيات','Policies & coverage'),T('وثائق تأمين فعالياتك فقط، مرتبطة بالطلبات والعروض المعتمدة.','Insurance policies of your own events only, linked to the requests and accepted offers.'))+`<div id="polList" class="request-list"></div>${ui.disclaimer(T('وثائق تجريبية للتوضيح ولا تمثل تغطية تأمينية فعلية.','Demo policies for illustration; not actual insurance cover.'))}`},
+ refresh(){const mine=db().policies.filter(p=>p.owner==='me').slice().reverse();$('polList').innerHTML=mine.length?mine.map(p=>H.policyCard(p,'organizer')).join(''):ui.empty(T('لا توجد وثائق بعد. تصدر الوثيقة بعد قبولك عرضًا وإصدار شركة التأمين لها.','No policies yet. A policy appears after you accept an offer and the insurer issues it.'))}});
+window.renewPolicy=function(id){const p=H.byId('policies',id);if(!p)return;hgo('organizerInsuranceRequest',{requestEvent:p.eventId,renewOf:id})};
+
+/* ---------- INCIDENT REGISTER (both portals) ---------- */
+H.incidentTable=function(list,role){
+  if(!list.length)return ui.empty(T('لا توجد حوادث.','No incidents.'));
+  return ui.table([T('الرقم','ID'),T('الفعالية','Event'),T('السبب','Cause'),T('التاريخ','Date'),T('قيمة الخسارة','Loss'),T('حالة التغطية','Coverage'),T('الحالة','Status'),T('الوثيقة / المطالبة','Policy / claim')],list.map(i=>{const e=H.byId('events',i.eventId);const c=db().claims.find(x=>x.incidentId===i.id);return `<tr><td><b>${esc(i.id)}</b></td><td>${esc(evName(e))}</td><td>${esc(LBL.cause(i.cause))}</td><td>${esc(i.date)}</td><td>${fmtSAR(i.loss)}</td><td>${pill(i.coverageStatus)}</td><td>${pill(i.status)}</td><td><small>${esc(i.policyId||'—')}<br>${c?`<a href="javascript:void(0)" onclick="hgo('${role==='insurer'?'insurerClaims':'organizerClaims'}',{claimFocus:'${c.id}'})">${esc(c.id)}</a>`:T('لا مطالبة','No claim')}</small></td></tr>`}));
+};
+H.registerPage('organizerIncidents',{portal:'organizer',
+ build(){return ui.head('organizer',T('سجل الحوادث','Incident register'),T('سجّل الحوادث المرتبطة بفعالياتك ووثائقها؛ تُربط بالمطالبات وتُتاح عند إغلاقها للتحليل في قاعدة الذكاء التأميني.','Log incidents of your events and policies; they link to claims and, once closed, feed the insurer’s intelligence base.'))+`
+ <div class="card"><h3>${T('تسجيل حادث','Log an incident')}</h3><div class="grid"><div class="field span6"><label for="inEvent">${T('الفعالية','Event')} *</label><select id="inEvent"></select></div><div class="field span6"><label for="inPolicy">${T('الوثيقة المرتبطة','Linked policy')}</label><select id="inPolicy"></select></div><div class="field span4"><label for="inCause">${T('سبب الحادث','Cause')} *</label><select id="inCause">${Object.keys(D.CAUSES).map(c=>`<option value="${c}">${esc(LBL.cause(c))}</option>`).join('')}</select></div><div class="field span4"><label for="inDate">${T('تاريخ الحادث','Incident date')} *</label><input id="inDate" type="date"></div><div class="field span4"><label for="inLoss">${T('قيمة الخسارة التقديرية (ريال)','Estimated loss (SAR)')} *</label><input id="inLoss" type="number" min="0"></div><div class="field span12"><label for="inDesc">${T('الوصف','Description')}</label><textarea id="inDesc" rows="2"></textarea></div></div><div id="inMsg" class="notice warn hide" role="alert"></div><button class="btn" type="button" onclick="logIncident()">${T('تسجيل الحادث','Log incident')}</button></div>
+ <div class="card"><h3>${T('حوادث فعالياتي','My events’ incidents')}</h3><div id="inList"></div></div>`},
+ afterBuild(){$('inEvent').addEventListener('change',fillIncidentPolicies)},
+ refresh(){
+  const ev=myEvents().filter(e=>e.start<=H.today());$('inEvent').innerHTML=ev.map(e=>`<option value="${e.id}">${esc(evName(e))}</option>`).join('');
+  fillIncidentPolicies();
+  $('inList').innerHTML=H.incidentTable(db().incidents.filter(i=>i.owner==='me').slice().reverse(),'organizer');
+ }});
+function fillIncidentPolicies(){const id=$('inEvent').value;$('inPolicy').innerHTML=`<option value="">${T('بدون وثيقة','No policy')}</option>`+db().policies.filter(p=>p.eventId===id).map(p=>`<option value="${p.id}" selected>${esc(p.id)}</option>`).join('')}
+window.logIncident=function(){
+  const m=$('inMsg'),e=H.byId('events',$('inEvent').value),date=$('inDate').value,loss=Number($('inLoss').value);
+  const w=t=>{m.className='notice warn';m.textContent=t};
+  if(!e)return w(T('لا توجد فعالية بدأت بعد لتسجيل حادث عليها.','No started event is available to log an incident on.'));
+  if(!date)return w(T('أدخل تاريخ الحادث.','Enter the incident date.'));
+  if(date<e.start||date>e.end)return w(T('تاريخ الحادث يجب أن يقع ضمن فترة الفعالية.','The incident date must fall within the event period.'));
+  if(!(loss>=0)||$('inLoss').value==='')return w(T('أدخل قيمة الخسارة التقديرية.','Enter the estimated loss.'));
+  m.className='notice warn hide';
+  const inc={id:H.nextId('incidents','INC'),eventId:e.id,policyId:$('inPolicy').value||null,eventType:e.type,cause:$('inCause').value,loss,coverageStatus:'assessing',status:'open',owner:'me',date,description:$('inDesc').value.trim(),complete:true,source:'user'};
+  db().incidents.push(inc);H.save();H.toast(T('تم تسجيل الحادث.','Incident logged.'),'good');$('inLoss').value='';$('inDesc').value='';H.refresh('organizerIncidents');
+};
+
+/* ---------- EVENT CLAIMS (organizer files, insurer decides) ---------- */
+H.claimCard=function(c,role){
+  const e=H.byId('events',c.eventId),i=H.byId('incidents',c.incidentId),p=H.byId('policies',c.policyId);
+  return `<article class="request-card ${HIMA.sel.claimFocus===c.id?'focus':''}" id="clm-${c.id}"><div class="request-card-head"><div><small>${esc(c.id)}</small><h4>${esc(evName(e))}</h4></div>${pill(c.status)}</div><div class="request-meta"><div><small>${T('الوثيقة','Policy')}</small><b>${esc(c.policyId)}</b></div><div><small>${T('الحادث','Incident')}</small><b>${esc(c.incidentId)} — ${esc(i?LBL.cause(i.cause):'')}</b></div><div><small>${T('نوع التغطية','Cover type')}</small><b>${esc(LBL.cover(c.coverageType))}</b></div><div><small>${T('المبلغ المطالب به','Claimed')}</small><b>${fmtSAR(c.amount)}</b></div><div><small>${T('المبلغ المعتمد','Approved')}</small><b>${c.approved==null?'—':fmtSAR(c.approved)}</b></div><div><small>${T('تاريخ التقديم','Submitted')}</small><b>${esc(c.submittedAt)}</b></div></div><p>${esc(c.description||'')}</p>${(c.files||[]).length?`<p class="muted">${T('المرفقات (أسماء فقط في النموذج التجريبي)','Attachments (names only in this demo)')}: ${c.files.map(esc).join('، ')}</p>`:''}${c.decisionNote?`<div class="notice ${c.status==='approved'?'good':'warn'}"><b>${T('قرار شركة التأمين','Insurer decision')}:</b> ${esc(c.decisionNote)}</div>`:''}</article>`;
+};
+H.registerPage('organizerClaims',{portal:'organizer',
+ build(){return ui.head('organizer',T('مطالبات الفعاليات','Event claims'),T('قدّم مطالبة على وثيقة تأمين فعاليتك مرتبطة بحادث، وتابع قرار شركة التأمين. مطالبات الفعاليات فقط.','File a claim under your event’s policy linked to an incident and follow the insurer’s decision. Event claims only.'))+`
+ <div class="card"><h3>${T('تقديم مطالبة جديدة','File a new claim')}</h3><div class="grid">
+  <div class="field span6"><label for="clEvent">${T('الفعالية','Event')} *</label><select id="clEvent"></select></div>
+  <div class="field span6"><label for="clPolicy">${T('الوثيقة','Policy')} *</label><select id="clPolicy"></select></div>
+  <div class="field span6"><label for="clIncident">${T('الحادث المرتبط','Linked incident')} *</label><select id="clIncident"></select></div>
+  <div class="field span6"><label for="clCover">${T('نوع التغطية المطالب بها','Cover being claimed')} *</label><select id="clCover"></select></div>
+  <div class="field span6"><label for="clAmount">${T('المبلغ المطالب به (ريال)','Claimed amount (SAR)')} *</label><input id="clAmount" type="number" min="0" step="100"></div>
+  <div class="field span6"><label for="clFiles">${T('المرفقات (حد 10MB للملف)','Attachments (10MB per file)')}</label><input id="clFiles" type="file" multiple></div>
+  <div class="field span12"><label for="clDesc">${T('وصف المطالبة','Claim description')} *</label><textarea id="clDesc" rows="3"></textarea></div></div>
+  <div id="clMsg" class="notice warn hide" role="alert"></div><button class="btn" type="button" onclick="submitClaim()">${T('إرسال المطالبة إلى شركة التأمين','Send claim to the insurer')}</button>
+  <p class="muted small">${T('لا يوجد حادث مناسب؟ سجّله أولًا من «سجل الحوادث».','No suitable incident? Log it first in “Incident register”.')}</p></div>
+ <div class="card"><h3>${T('مطالباتي','My claims')}</h3><div id="clList" class="request-list"></div></div>`},
+ afterBuild(){$('clEvent').addEventListener('change',()=>fillClaimPolicies());$('clPolicy').addEventListener('change',()=>fillClaimIncidents());},
+ refresh(){
+  const evs=myEvents().filter(e=>db().policies.some(p=>p.eventId===e.id));
+  $('clEvent').innerHTML=evs.length?evs.map(e=>`<option value="${e.id}">${esc(evName(e))}</option>`).join(''):`<option value="">${T('لا توجد فعالية بوثيقة','No event with a policy')}</option>`;
+  if(HIMA.sel.claimEvent&&evs.some(e=>e.id===HIMA.sel.claimEvent))$('clEvent').value=HIMA.sel.claimEvent;
+  fillClaimPolicies();
+  const mine=db().claims.filter(c=>c.owner==='me').slice().reverse();
+  $('clList').innerHTML=mine.length?mine.map(c=>H.claimCard(c,'organizer')).join(''):ui.empty(T('لم تقدّم مطالبات بعد.','No claims filed yet.'));
+  if(HIMA.sel.claimFocus){const el=$('clm-'+HIMA.sel.claimFocus);if(el)el.scrollIntoView({block:'center'});HIMA.sel.claimFocus=null}
+ }});
+function fillClaimPolicies(){
+  const eid=$('clEvent').value,pols=db().policies.filter(p=>p.eventId===eid);
+  $('clPolicy').innerHTML=pols.map(p=>`<option value="${p.id}">${esc(p.id)}</option>`).join('');
+  if(HIMA.sel.claimPolicy&&pols.some(p=>p.id===HIMA.sel.claimPolicy))$('clPolicy').value=HIMA.sel.claimPolicy;
+  HIMA.sel.claimPolicy=null;fillClaimIncidents();
+}
+function fillClaimIncidents(){
+  const p=H.byId('policies',$('clPolicy').value);
+  const incs=p?db().incidents.filter(i=>i.eventId===p.eventId&&i.status==='open'&&!db().claims.some(c=>c.incidentId===i.id)&&(!i.policyId||i.policyId===p.id)):[];
+  $('clIncident').innerHTML=incs.length?incs.map(i=>`<option value="${i.id}">${esc(i.id)} — ${esc(LBL.cause(i.cause))} — ${esc(i.date)}</option>`).join(''):`<option value="">${T('لا توجد حوادث مفتوحة غير مطالَب بها','No open unclaimed incidents')}</option>`;
+  $('clCover').innerHTML=p?p.coverages.map(c=>`<option value="${c}">${esc(LBL.cover(c))}</option>`).join(''):'';
+  const i0=incs[0];if(i0&&$('clCover')){const want=D.CAUSE_COVER[i0.cause];if(p.coverages.includes(want))$('clCover').value=want}
+}
+window.submitClaim=function(){
+  const m=$('clMsg'),w=t=>{m.className='notice warn';m.textContent=t};
+  const p=H.byId('policies',$('clPolicy').value),inc=H.byId('incidents',$('clIncident').value),amount=Number($('clAmount').value),desc=$('clDesc').value.trim();
+  if(!p)return w(T('اختر فعالية لها وثيقة.','Choose an event that has a policy.'));
+  if(!inc)return w(T('اختر حادثًا مفتوحًا مرتبطًا بالمطالبة.','Choose an open incident to link the claim to.'));
+  if(inc.date<p.start||inc.date>p.end)return w(T('تاريخ الحادث خارج فترة الوثيقة.','The incident date is outside the policy period.'));
+  if(!(amount>0))return w(T('أدخل مبلغًا مطالبًا به أكبر من صفر.','Enter a claimed amount greater than zero.'));
+  if(amount>p.limit)return w(T('المبلغ المطالب به يتجاوز حد الوثيقة.','The claimed amount exceeds the policy limit.'));
+  if(!desc)return w(T('أدخل وصف المطالبة.','Enter a claim description.'));
+  const files=[...($('clFiles').files||[])];if(files.some(f=>f.size>10*1024*1024))return w(T('يوجد ملف يتجاوز 10MB.','A file exceeds 10MB.'));
+  m.className='notice warn hide';
+  const c={id:H.nextId('claims','CLM'),eventId:p.eventId,policyId:p.id,incidentId:inc.id,owner:'me',amount,approved:null,status:'under_review',coverageType:$('clCover').value,description:desc,files:files.map(f=>f.name),decisionNote:'',submittedAt:H.today(),decidedAt:null,source:'user'};
+  db().claims.push(c);inc.loss=Math.max(inc.loss||0,amount);H.save();
+  $('clAmount').value='';$('clDesc').value='';$('clFiles').value='';
+  H.toast(T('تم إرسال المطالبة ('+c.id+') إلى شركة التأمين.','Claim '+c.id+' sent to the insurer.'),'good');H.refresh('organizerClaims');
+};
+
+/* ---------- ORGANIZER ACCOUNT ---------- */
+H.registerPage('organizerAccount',{portal:'organizer',
+ build(){return ui.head('organizer',T('حساب المنظم','Organizer account'),T('حساب تجريبي لا يتطلب تسجيلًا حقيقيًا.','A demo account that requires no real sign-up.'))+`<div class="card">${row(T('الجهة','Organisation'),esc(D.MY_ORG))}${row(T('الدور','Role'),T('منظم فعاليات','Event organiser'))}${row(T('الصلاحيات','Permissions'),T('الاطلاع على فعالياتك ووثائقك وطلباتك ومطالباتك فقط','View your own events, policies, requests and claims only'))}${row(T('تخزين البيانات','Data storage'),T('محليًا في هذا المتصفح (localStorage)','Locally in this browser (localStorage)'))}<div class="hx-actions"><button class="btn secondary" onclick="toggleLang()" type="button">${T('تغيير اللغة','Change language')}</button><button class="btn ghost" onclick="resetDemo()" type="button">${T('إعادة ضبط بيانات التجربة','Reset demo data')}</button></div></div>${ui.disclaimer(T('لا توجد مزامنة بين الأجهزة أو المستخدمين ولا تكامل فعلي مع شركات التأمين؛ ذلك يتطلب خادمًا وواجهات API وصلاحيات.','There is no cross-device or multi-user sync and no live insurer integration; those require a server, APIs and permissions.'))}`},
+ refresh(){}});
 })();
