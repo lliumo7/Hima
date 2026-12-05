@@ -98,3 +98,13 @@
 5. **ترجمة نصوص متبقية في الإنجليزية:** اسم المنظّم التجريبي، وصف المطالبة التجريبية وسبب رفض تاريخي تجريبي (اسم الملف المرفق يبقى كما أدخله المستخدم).
 
 **ملفات عُدّلت:** `app.js`، `hima-innovations.js`، `hima-insurer.js`، `hima-workflows.js`، `hima-modules.css`، `index.html` (أرقام الإصدار)، `README.md`. بوابة المنظّم لم تُعدَّل (عدا ترجمة اسم المنظّم في صفحة الحساب والمطالبات).
+
+## V3.4 — Insurer portal visual redesign (display only)
+Changed files: `hima-innovations.js` (Control page markup + small refresh additions), `hima-modules.css` (appended V3.4 block), `index.html` (asset version ?v=34).
+- Control home: shorter banner; "Start here" with a prominent step 1 (Review event insurance requests, button + live pending count) and steps 2-4 as compact cards with shortcut buttons.
+- Sections grouped: Daily operations (2,7,8,9), Risk analysis & decisions (3,4), Market & products (5,6), Reports & account (10); each card keeps its number from the mandated order.
+- Tasks, risk-accumulation alerts and HIMA DNA alerts merged into one "Needs your attention" card; portfolio distribution beside it; KPIs unchanged.
+- Insured-events table with count; HIMA Rescue is now a collapsible panel (auto-opens when new proposals exist or when "Rescue" is pressed).
+- Unified card padding/radius, buttons, zebra/hover/sticky-header tables on all insurer pages; responsive at 390/820/1280.
+No feature, data, calculation, permission or link was changed.
+Tested (Playwright/Chromium, simulated viewports, not real devices): smoke 42 pages OK, clarity 21/21, e2e 31/31, e2e2 73/73, final 37/37, imgback 26/26.

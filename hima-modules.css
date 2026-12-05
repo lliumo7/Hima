@@ -152,3 +152,55 @@ html[dir="rtl"] .hx-backbtn svg,[dir="rtl"] .hx-backbtn svg{transform:scaleX(-1)
 .hx-tabhint{margin:-4px 0 14px}
 html[dir="rtl"] .hx-crumb span{display:inline-block;transform:scaleX(-1)}
 @media (max-width:600px){.hx-crumb{width:100%}.hx-crumb b{overflow-wrap:anywhere}}
+
+/* ===== V3.4 insurer portal visual redesign (display only) ===== */
+#insurer .hx-hero{padding:22px 26px;margin-bottom:16px}
+#insurer .hx-hero h2{margin:2px 0 4px;font-size:1.5rem}
+#insurer .hx-hero p{margin:0;max-width:60ch;opacity:.92}
+#insurer .card,.page[id^="insurer"] .card{padding:20px;margin-bottom:16px;border-radius:16px}
+#insurer .card>h3{margin:0 0 12px;font-size:1.08rem}
+.hx-start{border:1.5px solid var(--lav,#c9b8f5);background:linear-gradient(180deg,#faf7ff,#fff)}
+.hx-start-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.hx-start-head h3{margin:0}
+.hx-startgrid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:stretch}
+.hx-step1{display:flex;gap:14px;background:#fff;border:2px solid #4b2497;border-radius:14px;padding:18px;box-shadow:0 6px 18px rgba(75,36,151,.12)}
+.hx-step1 h4{margin:0 0 6px;font-size:1.12rem;color:#2a1260}
+.hx-step1 p{margin:0 0 12px;color:#4a4560;line-height:1.6}
+.hx-stepno{flex:none;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2a1260,#4b2497);color:#fff;display:grid;place-items:center;font-weight:800}
+.hx-stepno.sm{width:28px;height:28px;font-size:.85rem;background:#e9e1fb;color:#2a1260}
+.hx-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hx-ministeps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.hx-ministeps li{display:flex;gap:10px;background:#fff;border:1px solid #e4dcf6;border-radius:12px;padding:10px 12px}
+.hx-ministeps b{display:block;font-size:.95rem}
+.hx-ministeps small{display:block;color:#6a6580;margin:2px 0 6px}
+.hx-inline{display:flex;gap:6px;flex-wrap:wrap}
+.hx-inline .btn{padding:5px 12px;min-height:32px;font-size:.85rem}
+.hx-tip{margin:12px 0 0}
+.hx-count{font-weight:600;font-size:.85rem;color:#4b2497}
+.hx-two{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start;margin-bottom:0}
+.hx-sub{margin:16px 0 8px;font-size:.92rem;color:#2a1260;border-top:1px dashed #e0d7f5;padding-top:12px}
+.hx-group{margin-bottom:18px}.hx-group:last-child{margin-bottom:0}
+.hx-group-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.hx-group-head h4{margin:0;font-size:1rem;color:#2a1260}
+.hx-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.hx-map .hx-link{min-height:92px;text-align:start;align-items:flex-start}
+.hx-link.hot{border-color:#b9892b;background:#fff8e8}
+.hx-fold{padding:0!important}
+.hx-fold>summary{cursor:pointer;padding:16px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;list-style:none}
+.hx-fold>summary::-webkit-details-marker{display:none}
+.hx-fold>summary::before{content:"▸";color:#4b2497}
+.hx-fold[open]>summary::before{content:"▾"}
+.hx-fold>#ctRescue{padding:0 20px 20px}
+.page[id^="insurer"] table{border-collapse:separate;border-spacing:0;width:100%}
+.page[id^="insurer"] thead th{position:sticky;top:0;background:#f3eefc;color:#2a1260;font-weight:700;font-size:.85rem;z-index:1}
+.page[id^="insurer"] tbody tr:nth-child(even){background:#faf8fe}
+.page[id^="insurer"] tbody tr:hover{background:#efe7fd}
+.page[id^="insurer"] td,.page[id^="insurer"] th{padding:10px 12px;vertical-align:middle}
+.page[id^="insurer"] td .btn,.page[id^="insurer"] td button{min-height:34px;padding:5px 12px;font-size:.85rem}
+.page[id^="insurer"] .table-wrap,.page[id^="insurer"] .tbl-wrap{overflow-x:auto;border:1px solid #e8e0f7;border-radius:12px;max-height:480px}
+@media(max-width:900px){.hx-startgrid,.hx-two{grid-template-columns:1fr}}
+@media(max-width:600px){#insurer .hx-hero{padding:16px}.hx-step1{flex-direction:column;padding:14px}.hx-map{grid-template-columns:1fr 1fr}.hx-map .hx-link{min-height:84px}}
+@media(max-width:380px){.hx-map{grid-template-columns:1fr}}
+.hx-tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.hx-tasks .hx-link{min-height:84px;align-items:center;text-align:center}
+.hx-tasks .hx-link .big{font-size:1.6rem}
