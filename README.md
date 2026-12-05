@@ -85,36 +85,3 @@
 **2) زر الرجوع** — شريط ثابت أعلى كل صفحة داخلية (بوابة المنظّم: 10 صفحات، بوابة شركة التأمين: 9 صفحات؛ الصفحتان الرئيسيتان بلا زر): يرجع إلى الصفحة السابقة في البوابة نفسها، وإن لم توجد (فتح مباشر أو بعد تحديث الصفحة) يرجع إلى رئيسية البوابة. يعمل بالعربية والإنجليزية والسهم يتبدّل اتجاهه (RTL/LTR). أزرار القائمة وتغيير البوابة واللغة وأزرار الرجوع الداخلية القائمة لم تُمسّ.
 
 **ملفات عُدّلت/أُضيفت:** `app.js` (الشريط في `HIMA.mount`)، `hima-modules.css` (تنسيق الزر)، `hima-workflows.js` (حذف onerror)، `index.html` (تحميل الحماية وأرقام الإصدار)، `hima-assets.js` (جديد)، `hima-fallback.js` (جديد)، `README.md`، وصلاحيات ملفات `assets/events/*`.
-
----
-
-## تعديل V3.3 — وضوح بوابة شركة التأمين (عرض وترتيب فقط)
-
-لم تتغير أي وظيفة أو حساب أو صلاحية أو بيانات. التعديلات:
-1. **كنترول (الصفحة الرئيسية):** أُضيف في الأعلى قسم «ابدأ من هنا» (4 خطوات) وخريطة بالأقسام التسعة مرقّمة بترتيب القائمة، لكل قسم سطر يشرح وظيفته وزر فتح. دُمجت بطاقة «الأدوات» السفلية (4 روابط) في هذه الخريطة، وانتقل Rescue إلى آخر الصفحة بعد جدول الفعاليات المؤمّنة مع سطر شرح للجدول. كل المحتوى والمعرّفات باقية.
-2. **القائمة ☰:** سطر وصف مختصر تحت كل بند من البنود العشرة.
-3. **الصفحات الداخلية الـ9:** مسار موضعك الحالي بجانب زر الرجوع («بوابة شركة التأمين › اسم الصفحة») والجزء الأول يعيد لكنترول. زر الرجوع نفسه كما هو.
-4. **Radar وIndex:** سطر يشرح الفرق بين التبويبين.
-5. **ترجمة نصوص متبقية في الإنجليزية:** اسم المنظّم التجريبي، وصف المطالبة التجريبية وسبب رفض تاريخي تجريبي (اسم الملف المرفق يبقى كما أدخله المستخدم).
-
-**ملفات عُدّلت:** `app.js`، `hima-innovations.js`، `hima-insurer.js`، `hima-workflows.js`، `hima-modules.css`، `index.html` (أرقام الإصدار)، `README.md`. بوابة المنظّم لم تُعدَّل (عدا ترجمة اسم المنظّم في صفحة الحساب والمطالبات).
-
-## V3.4 — Insurer portal visual redesign (display only)
-Changed files: `hima-innovations.js` (Control page markup + small refresh additions), `hima-modules.css` (appended V3.4 block), `index.html` (asset version ?v=34).
-- Control home: shorter banner; "Start here" with a prominent step 1 (Review event insurance requests, button + live pending count) and steps 2-4 as compact cards with shortcut buttons.
-- Sections grouped: Daily operations (2,7,8,9), Risk analysis & decisions (3,4), Market & products (5,6), Reports & account (10); each card keeps its number from the mandated order.
-- Tasks, risk-accumulation alerts and HIMA DNA alerts merged into one "Needs your attention" card; portfolio distribution beside it; KPIs unchanged.
-- Insured-events table with count; HIMA Rescue is now a collapsible panel (auto-opens when new proposals exist or when "Rescue" is pressed).
-- Unified card padding/radius, buttons, zebra/hover/sticky-header tables on all insurer pages; responsive at 390/820/1280.
-No feature, data, calculation, permission or link was changed.
-Tested (Playwright/Chromium, simulated viewports, not real devices): smoke 42 pages OK, clarity 21/21, e2e 31/31, e2e2 73/73, final 37/37, imgback 26/26.
-
-## V3.5 — Insurer portal usage guide (explanation layer only)
-New file: `hima-guide.js`. Modified: `app.js` (one hook line `HIMA.afterMount`), `hima-modules.css` (appended block), `index.html` (loads the new script, ?v=35).
-Added (nothing removed, no function/data/calculation/permission changed; the 10 menu sections and their order are unchanged):
-- **Full guide page** `insurerGuide` (opened from the "Portal guide" button; not a 11th menu item): the 8-step work cycle with "go to" buttons, request statuses with who acts and what is required, a detailed explanation of RADAR / CAPITAL / INDEX / INTELLIGENCE (what, when, steps, demo example, limits, next step), the other six sections, a 20-term plain-language glossary, and a list of what is unavailable/not linked.
-- **"How do I use this tool?" button** on every one of the 10 sections, opening an explanation (what, when, steps, example, next step, terms, honest limits), plus a **Next step** card at the bottom of each section.
-- **First-visit welcome card** on the home page (dismissible, remembered in localStorage) and a **live pipeline** (new requests → offers with organizer → awaiting issuance → policies → claims under review) using real counts.
-- **Required-action line** on every request card and request detail, and a status legend on the requests list.
-Honest limits stated in the UI: no direct "Accept" button (approval = sending offers, organizer accepts, insurer issues); price entered manually; Radar/Capital/Intelligence results are advisory and not wired into offers; "Referral" is a record only; no policy cancel/endorse/renew; no real claim payment; no email notifications; Index/Intelligence are samples/rules on demo data.
-Tested (Playwright/Chromium, simulated viewports): new `guide.js` 26/26 (AR+EN: welcome, pipeline, help button+modal on 10 pages, next-step, guide page contents, all guide buttons target real insurer pages, status tags, no Arabic leaks in EN, organizer cannot open guide, no overflow at 390/820/1280); smoke 42 OK; clarity 21/21; e2e 31/31; e2e2 73/73; final 37/37; imgback 26/26.
