@@ -108,3 +108,13 @@ Changed files: `hima-innovations.js` (Control page markup + small refresh additi
 - Unified card padding/radius, buttons, zebra/hover/sticky-header tables on all insurer pages; responsive at 390/820/1280.
 No feature, data, calculation, permission or link was changed.
 Tested (Playwright/Chromium, simulated viewports, not real devices): smoke 42 pages OK, clarity 21/21, e2e 31/31, e2e2 73/73, final 37/37, imgback 26/26.
+
+## V3.5 — Insurer portal usage guide (explanation layer only)
+New file: `hima-guide.js`. Modified: `app.js` (one hook line `HIMA.afterMount`), `hima-modules.css` (appended block), `index.html` (loads the new script, ?v=35).
+Added (nothing removed, no function/data/calculation/permission changed; the 10 menu sections and their order are unchanged):
+- **Full guide page** `insurerGuide` (opened from the "Portal guide" button; not a 11th menu item): the 8-step work cycle with "go to" buttons, request statuses with who acts and what is required, a detailed explanation of RADAR / CAPITAL / INDEX / INTELLIGENCE (what, when, steps, demo example, limits, next step), the other six sections, a 20-term plain-language glossary, and a list of what is unavailable/not linked.
+- **"How do I use this tool?" button** on every one of the 10 sections, opening an explanation (what, when, steps, example, next step, terms, honest limits), plus a **Next step** card at the bottom of each section.
+- **First-visit welcome card** on the home page (dismissible, remembered in localStorage) and a **live pipeline** (new requests → offers with organizer → awaiting issuance → policies → claims under review) using real counts.
+- **Required-action line** on every request card and request detail, and a status legend on the requests list.
+Honest limits stated in the UI: no direct "Accept" button (approval = sending offers, organizer accepts, insurer issues); price entered manually; Radar/Capital/Intelligence results are advisory and not wired into offers; "Referral" is a record only; no policy cancel/endorse/renew; no real claim payment; no email notifications; Index/Intelligence are samples/rules on demo data.
+Tested (Playwright/Chromium, simulated viewports): new `guide.js` 26/26 (AR+EN: welcome, pipeline, help button+modal on 10 pages, next-step, guide page contents, all guide buttons target real insurer pages, status tags, no Arabic leaks in EN, organizer cannot open guide, no overflow at 390/820/1280); smoke 42 OK; clarity 21/21; e2e 31/31; e2e2 73/73; final 37/37; imgback 26/26.

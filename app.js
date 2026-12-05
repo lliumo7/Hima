@@ -139,6 +139,7 @@ HIMA.mount=(id,force)=>{
     el.innerHTML=def.build();el.dataset.lang=state.lang;
     if(id!==HIMA.homeOf(def.portal))el.insertAdjacentHTML('afterbegin',HIMA.backBar(id));
     if(def.afterBuild)def.afterBuild(el);
+    if(HIMA.afterMount)HIMA.afterMount(id,el,def);
     if(snap)restoreForms(el,snap);
     if(window.HIMAIcons)HIMAIcons.hydrate(el);
   }
