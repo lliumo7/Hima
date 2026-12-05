@@ -5,7 +5,7 @@
 const H=window.HIMA,D=H.D,{T,esc,fmtN,fmtSAR,fmtM,fmtPct,pill,LBL,evName,evVenue}=H,ui=H.ui,calc=H.calc,{row,dateRange}=H.helpers;
 const $=id=>document.getElementById(id);const db=()=>H.db;
 const RATE={sports:.011,concert:.014,gaming:.009,festival:.013,exhibition:.008,entertainment:.010};
-const orgOf=e=>e&&e.orgName?e.orgName:'—';
+const orgOf=e=>e&&e.orgName?(e.orgName===H.D.MY_ORG?T(e.orgName,'Demo organizer (my account)'):e.orgName==='منظم تجريبي'?T(e.orgName,'Demo organizer'):e.orgName):'—';
 
 /* ---------- REQUESTS ---------- */
 H.registerPage('insurerRequests',{portal:'insurer',

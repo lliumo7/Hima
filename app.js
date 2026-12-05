@@ -72,7 +72,7 @@ function seedDB(){
    {id:'OFF-0004',requestId:'REQ-0002',insurer:ins,label:'الخيار ب — متوازن',limit:6e6,premium:66000,deductiblePct:7.5,exclusions:['الحرب والإرهاب','الإهمال المتعمد'],coverages:['civil_liability','injuries','accidents','equipment'],validUntil:'2026-10-31',status:'accepted',sentAt:'2026-10-06'});
   db.policies.push({id:'HIMA-EVT-POL-0030',eventId:'EV-M02',requestId:'REQ-0002',offerId:'OFF-0004',owner:'me',coverages:['civil_liability','injuries','accidents','equipment'],limit:6e6,premium:66000,deductiblePct:7.5,exclusions:['الحرب والإرهاب','الإهمال المتعمد'],start:'2026-11-20',end:'2026-11-21',issuedAt:'2026-10-09',uwYear:2026});
   db.incidents.push({id:'INC-0001',eventId:'EV-M02',policyId:'HIMA-EVT-POL-0030',eventType:'sports',cause:'power_outage',loss:180000,coverageStatus:'assessing',status:'open',owner:'me',date:'2026-11-20',description:'انقطاع الكهرباء عن لوحة النتائج وأنظمة الصوت لمدة 40 دقيقة.',complete:true,source:'user'});
-  db.claims.push({id:'CLM-0001',eventId:'EV-M02',policyId:'HIMA-EVT-POL-0030',incidentId:'INC-0001',owner:'me',amount:150000,approved:null,status:'under_review',coverageType:'equipment',description:'تعويض تكلفة تشغيل مولدات بديلة وإعادة تجهيز أنظمة الصوت.',files:['فاتورة-المولدات.pdf'],decisionNote:'',submittedAt:'2026-11-23',decidedAt:null,source:'user'});
+  db.claims.push({id:'CLM-0001',eventId:'EV-M02',policyId:'HIMA-EVT-POL-0030',incidentId:'INC-0001',owner:'me',amount:150000,approved:null,status:'under_review',coverageType:'equipment',description:'تعويض تكلفة تشغيل مولدات بديلة وإعادة تجهيز أنظمة الصوت.',descriptionEn:'Compensation for the cost of running backup generators and re-setting the sound systems.',files:['فاتورة-المولدات.pdf'],decisionNote:'',submittedAt:'2026-11-23',decidedAt:null,source:'user'});
   return db;
 }
 HIMA.save=()=>{try{localStorage.setItem(KEY,JSON.stringify(HIMA.db))}catch(e){console.warn('HIMA storage unavailable',e)}};
@@ -137,7 +137,7 @@ HIMA.mount=(id,force)=>{
   if(force||el.dataset.lang!==state.lang){
     const snap=(el.dataset.lang&&force!=='fresh')?snapshotForms(el):null;
     el.innerHTML=def.build();el.dataset.lang=state.lang;
-    if(id!==HIMA.homeOf(def.portal))el.insertAdjacentHTML('afterbegin',HIMA.backBar());
+    if(id!==HIMA.homeOf(def.portal))el.insertAdjacentHTML('afterbegin',HIMA.backBar(id));
     if(def.afterBuild)def.afterBuild(el);
     if(snap)restoreForms(el,snap);
     if(window.HIMAIcons)HIMAIcons.hydrate(el);
@@ -147,7 +147,8 @@ HIMA.mount=(id,force)=>{
 HIMA.refresh=(id)=>{id=id||state.page;const def=HIMA.pages[id];if(!def||!def.refresh)return;def.refresh($(id));if(window.HIMAIcons)HIMAIcons.hydrate($(id))};
 HIMA.homeOf=p=>p==='organizer'?'organizer':'insurer';
 /* consistent back bar at the top of every inner page: previous page in this portal, else the portal home */
-HIMA.backBar=()=>`<div class="hx-backbar"><button type="button" class="hx-backbtn" onclick="goBack()" aria-label="${esc(T('رجوع إلى الصفحة السابقة','Back to the previous page'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg><span>${esc(T('رجوع','Back'))}</span></button></div>`;
+HIMA.backBar=(id)=>`<div class="hx-backbar"><button type="button" class="hx-backbtn" onclick="goBack()" aria-label="${esc(T('رجوع إلى الصفحة السابقة','Back to the previous page'))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg><span>${esc(T('رجوع','Back'))}</span></button>${id&&HIMA.pages[id]&&HIMA.pages[id].portal==='insurer'?crumb(id):''}</div>`;
+const crumb=id=>{const m=MENU.insurer.find(x=>x[0]===id);return m?`<nav class="hx-crumb" aria-label="${esc(T('موضعك الحالي','You are here'))}"><button type="button" onclick="showPage('insurer')">${esc(T('بوابة شركة التأمين','Insurance portal'))}</button><span aria-hidden="true">›</span><b>${esc(T(m[2],m[3]))}</b></nav>`:''};
 function showPage(id,opts={}){
   const def=HIMA.pages[id];if(!def)return false;
   if(state.portal&&def.portal!==state.portal)return false;
@@ -183,11 +184,25 @@ const MENU={
  insurer:[['insurer','control','غرفة حِمى كنترول','HIMA CONTROL room'],['insurerRequests','fileSearch','طلبات تأمين الفعاليات','Event insurance requests'],['insurerRadar','radar','رادار تراكم المخاطر','HIMA RADAR — risk accumulation'],['insurerCapital','capital','حِمى كابيتال','HIMA CAPITAL'],['insurerIndex','gauge','مؤشر الفجوة التأمينية','HIMA INDEX — insurance gap'],['insurerIntelligence','brain','قاعدة الذكاء التأميني','HIMA INTELLIGENCE'],['insurerPolicies','fileCheck','الوثائق والتغطيات','Policies & coverage'],['insurerClaims','claim','مطالبات الفعاليات','Event claims'],['insurerIncidents','alertTriangle','سجل الحوادث','Incident register'],['insurerReports','chart','التقارير والحساب','Reports & account']]
 };
 HIMA.MENU=MENU;
+HIMA.claimNote=c=>{const n=(c&&c.decisionNote)||'';return n==='استثناء أو خطر غير مغطى'?T(n,'Exclusion or peril not covered'):n};
+/* one-line "what is this section for" texts (insurer portal) — used by the drawer, the Control start guide and breadcrumbs */
+HIMA.DESC={
+ insurer:['نظرة شاملة على المحفظة والتنبيهات والمهام','Portfolio overview, alerts and tasks'],
+ insurerRequests:['راجع طلبات المنظّمين، حلّل التعرض، أعدّ العروض وأصدر الوثائق','Review organizer requests, analyse exposure, build offers and issue policies'],
+ insurerRadar:['اكتشف تجمّع الفعاليات جغرافيًا وزمنيًا وعبر الاعتماد المشترك (DNA)','Spot event clustering by place, time and shared dependencies (DNA)'],
+ insurerCapital:['جرّب الاحتفاظ وإعادة التأمين وقارن بدائل معالجة الخطر (Decision)','Test retention and reinsurance and compare risk-treatment options (Decision)'],
+ insurerIndex:['قِس الفجوة التأمينية واستكشف فرص المنتجات (Product Lab)','Measure the insurance gap and explore product opportunities (Product Lab)'],
+ insurerIntelligence:['مؤشرات بقواعد حسابية: كفاية التسعير والمخاطر الناشئة وفجوات المنتجات','Rule-based indicators: pricing adequacy, emerging risks, product gaps'],
+ insurerPolicies:['الوثائق السارية وتغطياتها واستثناءاتها','In-force policies, covers and exclusions'],
+ insurerClaims:['راجع مطالبات المنظّمين وسجّل قرارك','Review organizer claims and record your decision'],
+ insurerIncidents:['سجل الحوادث وحالة كل منها','Incident register and the status of each'],
+ insurerReports:['تقارير وإحصائيات وبيانات الحساب','Reports, statistics and account details']
+};
 function buildDrawer(){
   ['organizer','insurer'].forEach(p=>{
     const g=document.querySelector(`[data-portal-menu="${p}"]`);if(!g)return;
     g.innerHTML=`<div class="drawer-group-title">${esc(p==='organizer'?T('خدمات منظم الفعالية','Organizer services'):T('خدمات شركة التأمين','Insurer services'))}</div>`+
-     MENU[p].map((m,i)=>`<button type="button" class="drawer-link" data-menu-page="${m[0]}" onclick="goFromDrawer('${m[0]}')"><span class="drawer-icon" aria-hidden="true" data-hima-icon="${m[1]}"></span><span class="link-label">${p==='insurer'?`<small class="menu-num">${i+1}</small>`:''}${esc(T(m[2],m[3]))}</span><span class="link-arrow" aria-hidden="true" data-hima-directional="true" data-hima-icon="chevronLeft"></span></button>`).join('');
+     MENU[p].map((m,i)=>`<button type="button" class="drawer-link" data-menu-page="${m[0]}" onclick="goFromDrawer('${m[0]}')"><span class="drawer-icon" aria-hidden="true" data-hima-icon="${m[1]}"></span><span class="link-label">${p==='insurer'?`<small class="menu-num">${i+1}</small>`:''}${esc(T(m[2],m[3]))}${p==='insurer'&&HIMA.DESC[m[0]]?`<small class="link-desc">${esc(T(HIMA.DESC[m[0]][0],HIMA.DESC[m[0]][1]))}</small>`:''}</span><span class="link-arrow" aria-hidden="true" data-hima-directional="true" data-hima-icon="chevronLeft"></span></button>`).join('');
   });
   if(window.HIMAIcons)HIMAIcons.hydrate($('himaDrawer'));
   markDrawer();
